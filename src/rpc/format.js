@@ -5,6 +5,13 @@
 const log = require("../helpers/lager.js");
 const cl = require("../helpers/configLoader.js");
 const config = cl.getOrInit("config.js");
+const {
+  sanitizeText,
+  cleanVideoTitle,
+  cleanAudioFallbackTitle,
+  parseTvEpisode,
+  safeHostLabel,
+} = require("./metadata.js");
 
 let staticOverridesFetcher = new (require("./staticOverridesFetcher.js"))(
   cl.getOrInit("staticoverrides.js")
@@ -145,28 +152,16 @@ async function formatActivity(status) {
 
   let season = meta.seasonNumber;
   let episode = meta.episodeNumber;
-  let showname = meta.showName || ""; // fallback to VLC title if available
+  let showname = meta.showName || "";
+  const isVideo = Boolean(status.stats && status.stats.decodedvideo > 0);
+  const rawSource = meta.filename || meta.url || "";
 
   if (season === undefined && episode === undefined) {
-    const filename = meta.filename || "";
-    // Try matching SxxEyy or Exx
-    const match =
-      filename.match(/S(\d{1,2})E(\d{1,2})/i) || filename.match(/E(\d{1,2})/i);
-
-    if (match) {
-      if (match.length === 3) {
-        season = parseInt(match[1], 10);
-        episode = parseInt(match[2], 10);
-      } else if (match.length === 2) {
-        episode = parseInt(match[1], 10);
-      }
-
-      // Extract showname as everything before the match
-      showname = filename
-        .slice(0, match.index)
-        .replace(/[\._-]+$/, "") // remove trailing dots, underscores, or dashes
-        .replace(/[\._]/g, " ") // replace remaining dots/underscores with space
-        .trim();
+    const parsedEpisode = parseTvEpisode(rawSource);
+    if (parsedEpisode) {
+      season = parsedEpisode.season;
+      episode = parsedEpisode.episode;
+      showname = parsedEpisode.showName || showname;
     }
   }
 
@@ -233,14 +228,17 @@ async function formatActivity(status) {
     }
   );
 
-  // Format songTitle for Bit rate and Sample Rate
-  if (config.rpc.enableSampleRate && selectedStream) {
-    songTitle = `${
-      meta.title || meta.filename || "Playing something.."
-    } [${bitsPerSample} Bits, ${selectedStream["Sample_rate"].slice(0, 2)}kHz]`;
+  // Format songTitle for Bit rate and Sample Rate (prefer cleaned filename for video content)
+  const fallbackTitle = isVideo
+    ? cleanVideoTitle(rawSource, sanitizeText(meta.title, "Video"))
+    : sanitizeText(meta.title, cleanAudioFallbackTitle(rawSource, "Playing something.."));
+  if (config.rpc.enableSampleRate && selectedStream && selectedStream["Sample_rate"]) {
+    songTitle = `${fallbackTitle} [${bitsPerSample} Bits, ${selectedStream["Sample_rate"].slice(0, 2)}kHz]`;
   } else {
-    songTitle = meta.title || meta.filename || "Playing something..";
+    songTitle = fallbackTitle;
   }
+
+  const defaultLargeImageText = hoverTexts[0] || config.rpc.largeImageText || (isVideo ? "VLC Video" : "VLC Media Player");
 
   let output = {
     type: 2,
@@ -249,7 +247,7 @@ async function formatActivity(status) {
     largeImageKey:
       artwork ||
       "https://i.pinimg.com/originals/67/f6/cb/67f6cb14f862297e3c145014cdd6b635.jpg",
-    largeImageText: hoverTexts[0] || config.rpc.largeImageText,
+    largeImageText: defaultLargeImageText,
     smallImageKey: status.state,
     smallImageText:
       hoverTexts[1] || `Volume: ${Math.round(status.volume / 2.56)}%`,
@@ -265,17 +263,17 @@ async function formatActivity(status) {
         : undefined,
   };
 
-  if (status.stats.decodedvideo > 0) {
+  if (isVideo) {
     // if video
     output.type = 3;
     if (meta["YouTube Start Time"] !== undefined) {
-      // if youtube video
+      // if youtube video — expose only hostname, never query parameters or credentials
       output.largeImageKey = "youtube";
-      output.largeImageText = meta.url;
+      output.largeImageText = safeHostLabel(meta.url);
     }
     if (showname) {
       // if a tv show
-      output.details = showname;
+      output.details = cleanVideoTitle(showname, showname);
     }
     if (episode) {
       output.state = `Episode ${episode}`;
@@ -283,9 +281,9 @@ async function formatActivity(status) {
         output.state += ` - Season ${season}`;
       }
     } else if (display_artist) {
-      output.state = display_artist;
+      output.state = sanitizeText(display_artist, "Video");
     } else {
-      output.state = `${status.date || ""} Video`;
+      output.state = `${status.date || ""} Video`.trim();
     }
   } else if (meta.now_playing) {
     // if a stream
@@ -330,7 +328,6 @@ async function formatActivity(status) {
       now + (status.length - status.time) * 1000
     );
   }
-  log("Format output", output);
   return output;
 }
 
