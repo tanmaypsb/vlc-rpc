@@ -1,19 +1,26 @@
 param(
-  [ValidateSet("Status", "Enable", "Disable")]
-  [string]$Action = "Status"
+  [ValidateSet("Status", "Check", "Enable", "Disable")]
+  [string]$Action = "Status",
+  [string]$StartupDir = [Environment]::GetFolderPath("Startup")
 )
 
 $ErrorActionPreference = "Stop"
-$StartupDir = [Environment]::GetFolderPath("Startup")
 $ShortcutPath = Join-Path $StartupDir "vlc-rpc.lnk"
 $RepoDir = Split-Path -Parent $PSScriptRoot
 $LauncherVbs = Join-Path $PSScriptRoot "start-hidden.vbs"
+$WshShell = New-Object -ComObject WScript.Shell
+$Exists = Test-Path -LiteralPath $ShortcutPath
+$Owned = $Exists -and $WshShell.CreateShortcut($ShortcutPath).Arguments -eq "`"$LauncherVbs`""
+if ($Action -in @("Check", "Enable") -and $Exists -and -not $Owned) {
+  throw "Another deployment owns the vlc-rpc startup shortcut."
+}
 
 switch ($Action) {
   "Status" {
     [PSCustomObject]@{
       ShortcutPath = $ShortcutPath
-      Enabled      = (Test-Path -LiteralPath $ShortcutPath)
+      Enabled      = $Owned
+      OtherOwner   = $Exists -and -not $Owned
       LauncherVbs  = $LauncherVbs
     } | ConvertTo-Json
   }
@@ -21,9 +28,8 @@ switch ($Action) {
     if (-not (Test-Path -LiteralPath $LauncherVbs)) {
       throw "Launcher not found: $LauncherVbs"
     }
-    $WshShell = New-Object -ComObject WScript.Shell
     $Shortcut = $WshShell.CreateShortcut($ShortcutPath)
-    $Shortcut.TargetPath = "wscript.exe"
+    $Shortcut.TargetPath = Join-Path $env:SystemRoot "System32\wscript.exe"
     $Shortcut.Arguments = "`"$LauncherVbs`""
     $Shortcut.WorkingDirectory = $RepoDir
     $Shortcut.WindowStyle = 7
@@ -32,11 +38,11 @@ switch ($Action) {
     Write-Output "Enabled startup shortcut: $ShortcutPath"
   }
   "Disable" {
-    if (Test-Path -LiteralPath $ShortcutPath) {
+    if ($Owned) {
       Remove-Item -LiteralPath $ShortcutPath -Force
       Write-Output "Removed startup shortcut: $ShortcutPath"
     } else {
-      Write-Output "Startup shortcut was not enabled."
+      Write-Output "No startup shortcut owned by this installation."
     }
   }
 }

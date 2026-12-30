@@ -30,15 +30,18 @@ test("restoreVlcRcSettings restores unchanged keys and preserves subsequent user
   const vlcrcPath = path.join(dir, "vlcrc");
   const manifestPath = path.join(dir, "manifest.json");
   try {
-    fs.writeFileSync(vlcrcPath, "[core]\n[http]\nhttp-port=9090\n", "utf8");
-    applyVlcRcPatch({
+    fs.writeFileSync(vlcrcPath, "[core]\nextraintf=logger\n[http]\nhttp-port=9090\n", "utf8");
+    const options = {
       vlcrcPath,
       manifestPath,
       host: "127.0.0.1",
       port: 8080,
       password: "a-very-long-fixture-password-1234",
       singleInstance: true,
-    });
+    };
+    const first = applyVlcRcPatch(options);
+    assert.equal(applyVlcRcPatch(options).backupPath, first.backupPath);
+    assert.match(fs.readFileSync(vlcrcPath, "utf8"), /extraintf=logger:http/);
 
     // User later edits http-port manually — restore must preserve that change!
     const current = fs.readFileSync(vlcrcPath, "utf8").replace("http-port=8080", "http-port=9999");
@@ -51,6 +54,8 @@ test("restoreVlcRcSettings restores unchanged keys and preserves subsequent user
 
     const after = fs.readFileSync(vlcrcPath, "utf8");
     assert.ok(after.includes("http-port=9999"));
+    assert.ok(after.includes("extraintf=logger\n"));
+    assert.equal(fs.existsSync(manifestPath), false);
     assert.ok(!after.includes("extraintf=http"));
     assert.ok(!after.includes("http-password=a-very-long-fixture-password-1234"));
   } finally {

@@ -25,16 +25,18 @@ function acquireInstanceLock({
   lockPath,
   pid = process.pid,
   aliveCheck = isProcessAlive,
+  appRoot,
 } = {}) {
   if (!lockPath || typeof lockPath !== "string") {
     throw new TypeError("acquireInstanceLock requires a lockPath string");
   }
   fs.mkdirSync(path.dirname(lockPath), { recursive: true });
+  const startedAt = new Date().toISOString();
 
   const tryCreate = () => {
     const fd = fs.openSync(lockPath, "wx", 0o600);
     try {
-      fs.writeFileSync(fd, JSON.stringify({ pid, startedAt: new Date().toISOString() }) + "\n", "utf8");
+      fs.writeFileSync(fd, JSON.stringify({ pid, appRoot, startedAt }) + "\n", "utf8");
     } finally {
       fs.closeSync(fd);
     }
@@ -45,6 +47,9 @@ function acquireInstanceLock({
   } catch (error) {
     if (!error || error.code !== "EEXIST") throw error;
     const existingPid = readLockPid(lockPath);
+    if (existingPid === null && fs.existsSync(lockPath) && Date.now() - fs.statSync(lockPath).mtimeMs < 5000) {
+      return { acquired: false, ownerPid: null, release() {} };
+    }
     if (existingPid !== null && existingPid !== pid && aliveCheck(existingPid)) {
       return { acquired: false, ownerPid: existingPid, release() {} };
     }
@@ -74,7 +79,24 @@ function acquireInstanceLock({
     } catch {}
   };
 
-  return { acquired: true, ownerPid: pid, release };
+  return { acquired: true, ownerPid: pid, startedAt, release };
 }
 
-module.exports = { acquireInstanceLock, isProcessAlive };
+async function requestStop(lockPath, appRoot) {
+  if (!fs.existsSync(lockPath)) return;
+  const owner = JSON.parse(fs.readFileSync(lockPath, "utf8"));
+  if (owner.appRoot !== appRoot || !isProcessAlive(owner.pid)) return;
+  const stopPath = lockPath + ".stop";
+  fs.writeFileSync(stopPath, owner.startedAt, { mode: 0o600 });
+  try {
+    for (let attempt = 0; attempt < 50; attempt++) {
+      if (readLockPid(lockPath) !== owner.pid) return;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    throw new Error("Timed out waiting for RPC shutdown");
+  } finally {
+    fs.rmSync(stopPath, { force: true });
+  }
+}
+
+module.exports = { acquireInstanceLock, isProcessAlive, requestStop };

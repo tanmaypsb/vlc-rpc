@@ -7,10 +7,18 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const configLoader = require('./helpers/configLoader.js');
-const { acquireInstanceLock } = require('./helpers/instanceLock.js');
-const { generateHttpPassword, isLoopbackHost } = require('./helpers/vlcConfig.js');
+const { acquireInstanceLock, requestStop } = require('./helpers/instanceLock.js');
+const { isLoopbackHost } = require('./helpers/vlcConfig.js');
 const log = require('./helpers/lager.js');
-const { createRpcRuntime } = require('./rpc/client.js');
+const appRoot = path.resolve(__dirname, '..');
+const lockPath = path.join(configLoader.getConfigDir(), '.vlc-rpc.lock');
+if (process.argv.includes('--stop')) {
+	void requestStop(lockPath, appRoot).catch(() => {
+		log('Cannot stop this RPC instance');
+		process.exitCode = 1;
+	});
+	return;
+}
 
 const platformDefaults = {
 	win32: 'C:/Program Files/VideoLAN/VLC/vlc.exe',
@@ -25,23 +33,30 @@ const platformDefaults = {
 };
 
 // Initialize config and password BEFORE creating the VLC client or starting RPC.
-const config = configLoader.getOrInit('config.js');
-if (!config.vlc.password || config.vlc.password === 'passwordgoeshere') {
-	config.vlc.password = generateHttpPassword();
+let config;
+try {
+	config = configLoader.getOrInit('config.js');
+} catch {
+	log('Cannot load RPC configuration');
+	process.exit(1);
+}
+if (!config?.vlc?.password || config.vlc.password === 'passwordgoeshere') {
+	log('Set a private VLC HTTP password before starting');
+	process.exit(1);
 }
 if (!isLoopbackHost(config.vlc.address)) {
 	log('Refusing non-loopback VLC HTTP address');
 	process.exit(1);
 }
 
-const lockPath = path.join(configLoader.getConfigDir(), '.vlc-rpc.lock');
-const lock = acquireInstanceLock({ lockPath });
+const lock = acquireInstanceLock({ lockPath, appRoot });
 if (!lock.acquired) {
 	log('Another vlc-rpc instance is already running');
 	process.exit(0);
 }
 
 const detached = config.rpc.detached !== false || process.argv.includes('detached');
+const { createRpcRuntime } = require('./rpc/client.js');
 const runtime = createRpcRuntime({
 	config,
 	logger: log,
@@ -49,11 +64,19 @@ const runtime = createRpcRuntime({
 });
 
 let exiting = false;
+const stopTimer = setInterval(() => {
+	try {
+		if (fs.readFileSync(lockPath + '.stop', 'utf8') === lock.startedAt) handleShutdown();
+	} catch {}
+}, 500);
+stopTimer.unref();
 function handleShutdown() {
 	if (exiting) return;
 	exiting = true;
+	clearInterval(stopTimer);
 	void runtime.shutdown().finally(() => {
 		lock.release();
+		process.exit(0);
 	});
 }
 
@@ -84,7 +107,8 @@ if (!detached) {
 	}
 
 	const command = config.vlcPath || platformDefaults[process.platform] || 'vlc';
-	const child = spawn(command, ['--extraintf', 'http', '--http-host', config.vlc.address, '--http-password', config.vlc.password, '--http-port', config.vlc.port]);
+	// Read the password from vlcrc instead of exposing it in process arguments.
+	const child = spawn(command, ['--extraintf', 'http', '--http-host', config.vlc.address, '--http-port', config.vlc.port]);
 	child.on('exit', () => {
 		log('VLC closed; exiting');
 		void runtime.shutdown().finally(() => {

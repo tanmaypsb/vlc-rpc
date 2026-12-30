@@ -2,7 +2,9 @@
 ; Build via: scripts\build-release.ps1 (requires ISCC.exe from Inno Setup 6).
 
 #define AppName "vlc-rpc"
-#define AppVersion "1.3.1"
+#ifndef AppVersion
+  #define AppVersion "1.3.1"
+#endif
 #define AppPublisher "vlc-rpc contributors (MIT)"
 #define AppURL "https://github.com/GreenDiscord/vlc-rpc"
 #define StagingDir "..\dist\staging\vlc-rpc-win-x64"
@@ -17,6 +19,8 @@ AppSupportURL={#AppURL}/issues
 DefaultDirName={localappdata}\Programs\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
+AllowNoIcons=yes
+CloseApplications=no
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -32,26 +36,82 @@ UninstallDisplayIcon={app}\runtime\node.exe
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "configurevlc"; Description: "Configure VLC loopback HTTP interface (creates backup; required for normal File Explorer launches)"; Flags: checkedonce
+Name: "configurevlc"; Description: "Configure VLC loopback HTTP and single-instance mode (close VLC first, backs up vlcrc)"; Flags: unchecked
 Name: "startup"; Description: "Start vlc-rpc silently when Windows signs in"; Flags: unchecked
 
 [Files]
 Source: "{#StagingDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "portable.flag,config\*"
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "wscript.exe"; Parameters: """{app}\scripts\start-hidden.vbs"""; WorkingDir: "{app}"
+Name: "{autoprograms}\{#AppName}"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\scripts\start-hidden.vbs"""; WorkingDir: "{app}"
 
 [Run]
-Filename: "{app}\runtime\node.exe"; Parameters: """{app}\scripts\setup-vlc-http.js"" --apply"; WorkingDir: "{app}"; StatusMsg: "Configuring VLC loopback HTTP interface..."; Flags: runhidden waituntilterminated; Tasks: configurevlc
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\manage-startup.ps1"" -Action Enable"; WorkingDir: "{app}"; StatusMsg: "Enabling silent Windows startup..."; Flags: runhidden waituntilterminated; Tasks: startup
-Filename: "wscript.exe"; Parameters: """{app}\scripts\start-hidden.vbs"""; Description: "Start vlc-rpc silently now"; Flags: postinstall nowait skipifsilent
-
-[UninstallRun]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\manage-startup.ps1"" -Action Disable"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "DisableStartup"
-Filename: "{app}\runtime\node.exe"; Parameters: """{app}\scripts\setup-vlc-http.js"" --restore"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "RestoreVlcSettings"
+Filename: "{sys}\wscript.exe"; Parameters: """{app}\scripts\start-hidden.vbs"""; Description: "Start vlc-rpc silently now"; Flags: postinstall nowait skipifsilent unchecked
 
 [Code]
-procedure CurStepChanged(CurStep: TSetupStep);
+function RunHelper(Exe, Params: String): Boolean;
+var
+  ResultCode: Integer;
 begin
-  // Per-user config in %APPDATA%\vlc-rpc is preserved automatically across upgrades.
+  Result := Exec(ExpandConstant(Exe), ExpandConstant(Params), ExpandConstant('{app}'),
+    SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+end;
+
+function RunNode(Params: String): Boolean;
+begin
+  Result := RunHelper('{app}\runtime\node.exe', Params);
+end;
+
+function Startup(Action: String): Boolean;
+begin
+  Result := RunHelper('{sys}\WindowsPowerShell\v1.0\powershell.exe',
+    '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{app}\scripts\manage-startup.ps1" -Action ' + Action);
+end;
+
+function StopInstance: Boolean;
+begin
+  Result := not FileExists(ExpandConstant('{app}\runtime\node.exe')) or
+    RunNode('"{app}\src\app.js" --stop');
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if FileExists(ExpandConstant('{app}\portable.flag')) or
+     FileExists(ExpandConstant('{app}\config\config.js')) or
+     (FileExists(ExpandConstant('{app}\src\app.js')) and
+      not FileExists(ExpandConstant('{app}\unins000.exe'))) then
+    Result := 'Choose a separate folder for the installed copy.'
+  else if WizardIsTaskSelected('startup') and
+          FileExists(ExpandConstant('{userstartup}\vlc-rpc.lnk')) and
+          not FileExists(ExpandConstant('{app}\unins000.exe')) then
+    Result := 'Another vlc-rpc startup shortcut exists. Clear the startup option to continue.'
+  else if not StopInstance then
+    Result := 'Close this vlc-rpc instance before upgrading.';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Action: String;
+begin
+  if CurStep <> ssPostInstall then exit;
+  if not RunNode('"{app}\scripts\setup-vlc-http.js" --init') then
+    RaiseException('Could not initialize per-user configuration.');
+  if WizardIsTaskSelected('startup') and not Startup('Check') then
+    RaiseException('Another deployment owns the vlc-rpc startup shortcut.');
+  if WizardIsTaskSelected('configurevlc') and
+     not RunNode('"{app}\scripts\setup-vlc-http.js" --apply') then
+    RaiseException('VLC setup failed. Close VLC, check the port and retry setup.');
+  if WizardIsTaskSelected('startup') then Action := 'Enable' else Action := 'Disable';
+  if not Startup(Action) then
+    RaiseException('Startup update failed. Check for another vlc-rpc shortcut.');
+end;
+
+function InitializeUninstall: Boolean;
+begin
+  Result := StopInstance and Startup('Disable') and
+    RunNode('"{app}\scripts\setup-vlc-http.js" --restore');
+  if not Result then
+    SuppressibleMsgBox('Could not stop vlc-rpc or restore its settings. Check the setup scripts before retrying.',
+      mbError, MB_OK, IDOK);
 end;

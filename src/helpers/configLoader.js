@@ -36,7 +36,11 @@ module.exports.getOrInit = (configName) => {
       const generated = generateHttpPassword();
       contents = contents.replace("password: ''", `password: '${generated}'`);
     }
-    fs.writeFileSync(configPath, contents, { mode: 0o600 });
+    try {
+      fs.writeFileSync(configPath, contents, { mode: 0o600, flag: 'wx' });
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
   }
   return require(configPath);
 };

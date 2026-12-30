@@ -99,11 +99,11 @@ function setIniKey(content, key, value, section = "core") {
   const activePattern = new RegExp(`^\\s*${key}\\s*=`);
   const commentedPattern = new RegExp(`^\\s*#\\s*${key}\\s*=`);
 
-  for (let i = 0; i < lines.length; i += 1) {
-    if (activePattern.test(lines[i]) || commentedPattern.test(lines[i])) {
-      lines[i] = `${key}=${value}`;
-      return lines.join(eol);
-    }
+  const active = lines.findIndex(line => activePattern.test(line));
+  const index = active === -1 ? lines.findIndex(line => commentedPattern.test(line)) : active;
+  if (index !== -1) {
+    lines[index] = `${key}=${value}`;
+    return lines.join(eol);
   }
 
   const sectionHeader = `[${section}]`;
@@ -135,7 +135,10 @@ function patchVlcRc(content, {
     throw new RangeError("VLC HTTP password must be a string of at least 16 characters");
   }
 
-  let updated = setIniKey(content, "extraintf", "http", "core");
+  if (/[\r\n\0]/.test(password)) throw new RangeError("Invalid VLC HTTP password");
+  const interfaces = (readIniKey(content, "extraintf").value || "").split(":").filter(Boolean);
+  if (!interfaces.includes("http")) interfaces.push("http");
+  let updated = setIniKey(content, "extraintf", interfaces.join(":"), "core");
   updated = setIniKey(updated, "http-host", host, "http");
   updated = setIniKey(updated, "http-port", String(numericPort), "http");
   updated = setIniKey(updated, "http-password", password, "http");
@@ -168,6 +171,14 @@ function applyVlcRcPatch({
   const existed = fs.existsSync(vlcrcPath);
   const original = existed ? fs.readFileSync(vlcrcPath, "utf8") : "";
   const updated = patchVlcRc(original, { host, port, password, singleInstance });
+  const prior = manifestPath && fs.existsSync(manifestPath)
+    ? JSON.parse(fs.readFileSync(manifestPath, "utf8")) : null;
+  if (prior && (prior.vlcrcPath !== vlcrcPath || !Array.isArray(prior.entries))) {
+    throw new Error("VLC restore manifest belongs to another configuration");
+  }
+  if (prior && original === updated) {
+    return { vlcrcPath, backupPath: prior.backupPath, manifestPath, existed };
+  }
   const targetBackup = existed
     ? (backupPath || `${vlcrcPath}.vlc-rpc-backup-${Date.now()}`)
     : null;
@@ -178,22 +189,34 @@ function applyVlcRcPatch({
     appliedAt: new Date().toISOString(),
     vlcrcPath,
     backupPath: targetBackup,
-    entries: keys.map(({ key, section }) => ({
-      key,
-      section,
-      previous: readIniKey(original, key),
-      appliedValue: readIniKey(updated, key).value,
-    })),
+    entries: keys.map(({ key, section }) => {
+      const current = readIniKey(original, key);
+      const old = prior?.entries.find(entry => entry.key === key);
+      return {
+        key, section,
+        previous: old && current.value === old.appliedValue ? old.previous : current,
+        appliedValue: readIniKey(updated, key).value,
+      };
+    }),
   };
 
   fs.mkdirSync(path.dirname(vlcrcPath), { recursive: true });
   if (targetBackup) {
-    fs.writeFileSync(targetBackup, original, { mode: 0o600 });
+    fs.writeFileSync(targetBackup, original, { mode: 0o600, flag: "wx" });
   }
-  fs.writeFileSync(vlcrcPath, updated, { mode: 0o600 });
-  if (manifestPath) {
-    fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
-    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", { mode: 0o600 });
+  const pending = manifestPath && `${manifestPath}.${process.pid}.tmp`;
+  if (pending) {
+    fs.mkdirSync(path.dirname(pending), { recursive: true });
+    fs.writeFileSync(pending, JSON.stringify(manifest, null, 2) + "\n", { mode: 0o600, flag: "wx" });
+  }
+  try {
+    fs.writeFileSync(vlcrcPath, updated, { mode: 0o600 });
+    if (pending) fs.renameSync(pending, manifestPath);
+  } catch (error) {
+    if (existed) fs.copyFileSync(targetBackup, vlcrcPath);
+    else fs.rmSync(vlcrcPath, { force: true });
+    if (pending) fs.rmSync(pending, { force: true });
+    throw error;
   }
   return { vlcrcPath, backupPath: targetBackup, manifestPath: manifestPath || null, existed };
 }
@@ -206,11 +229,17 @@ function restoreVlcRcSettings({ vlcrcPath, manifestPath }) {
     return { restoredKeys: [], skippedKeys: [], missing: true };
   }
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  if (manifest.vlcrcPath !== vlcrcPath || !Array.isArray(manifest.entries)) {
+    throw new Error("Invalid VLC restore manifest");
+  }
   let content = fs.readFileSync(vlcrcPath, "utf8");
   const restoredKeys = [];
   const skippedKeys = [];
 
-  for (const entry of Array.isArray(manifest.entries) ? manifest.entries : []) {
+  for (const entry of manifest.entries) {
+    if (!MANAGED_KEYS.some(item => item.key === entry.key && item.section === entry.section)) {
+      throw new Error("Invalid VLC restore key");
+    }
     const current = readIniKey(content, entry.key);
     // Only touch keys whose value still matches what vlc-rpc wrote.
     if (!current.found || current.value !== entry.appliedValue) {
@@ -228,13 +257,17 @@ function restoreVlcRcSettings({ vlcrcPath, manifestPath }) {
   if (restoredKeys.length > 0) {
     fs.writeFileSync(vlcrcPath, content, { mode: 0o600 });
   }
+  fs.unlinkSync(manifestPath);
   return { restoredKeys, skippedKeys, missing: false };
 }
 
-function rollbackVlcRc({ vlcrcPath, backupPath }) {
+function rollbackVlcRc({ vlcrcPath, backupPath, manifestPath }) {
   if (!vlcrcPath || !backupPath) throw new TypeError("rollbackVlcRc requires vlcrcPath and backupPath");
   if (!fs.existsSync(backupPath)) throw new Error("Backup file does not exist");
+  const manifest = manifestPath && fs.existsSync(manifestPath)
+    ? JSON.parse(fs.readFileSync(manifestPath, "utf8")) : null;
   fs.copyFileSync(backupPath, vlcrcPath);
+  if (manifest?.vlcrcPath === vlcrcPath) fs.unlinkSync(manifestPath);
   return { vlcrcPath, backupPath };
 }
 
