@@ -508,7 +508,7 @@ test('pending request limit is enforced and Discord error messages are bounded',
   const frame2 = decoder.push(socket.writes[2])[0].data;
   socket.send(OPCODE.FRAME, { nonce: frame1.nonce, evt: 'ERROR', data: { message: 'token=fixture-secret\n' + 'e'.repeat(300) } });
   await assert.rejects(r1, (err) => (
-    err.message.length === 160 &&
+    err.message.length <= 160 &&
     !err.message.includes('fixture-secret') &&
     !err.message.includes('\n') &&
     err.message.includes('[redacted]')

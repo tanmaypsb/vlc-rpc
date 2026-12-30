@@ -12,7 +12,8 @@ function createRpcRuntime({ config, logger = log, onShutdown } = {}) {
   }
   const transport = new IpcTransport({ clientId: config.rpc.id });
   const publisher = new ActivityPublisher({ transport });
-  const vlcClient = new VLC.VLCClient(config.vlc);
+  const address = config.vlc.address.trim().toLowerCase();
+  const vlcClient = new VLC.VLCClient({ ...config.vlc, address: address === "::1" ? "[::1]" : address });
   let lastVlcAvailable = null;
 
   const poll = async () => {

@@ -26,7 +26,7 @@ const PAREN_NON_YEAR_TAG_RE = /\((?!\d{4}\))[^)]*(?:1080p|720p|2160p|480p|4k|blu
 function sanitizeText(value, fallback = "") {
   if (typeof value !== "string") return fallback;
   const cleaned = value
-    .replace(/(password|token|secret|authorization)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+    .replace(/(password|token|secret|authorization)\s*[:=]\s*(?:(?:Basic|Bearer)\s+)?[^\s,;]+/gi, "$1=[redacted]")
     .replace(/[\r\n\t\x00-\x1f\x7f]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -49,7 +49,7 @@ function basenameOnly(raw) {
     value = value.split(/[?#]/, 1)[0];
   }
 
-  const normalized = value.replace(/\\/g, "/");
+  const normalized = value.split(/[?#]/, 1)[0].replace(/\\/g, "/");
   const idx = normalized.lastIndexOf("/");
   const base = idx >= 0 ? normalized.slice(idx + 1) : normalized;
   return sanitizeText(base, "");

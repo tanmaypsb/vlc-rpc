@@ -54,6 +54,7 @@ test("privacy helpers strip paths, query parameters, and credentials", () => {
   assert.equal(basenameOnly("D:\\SecretFolder\\secret_movie.mkv"), "secret_movie.mkv");
   assert.equal(cleanAudioFallbackTitle("/music/Artist/Track.flac"), "Track");
   assert.equal(safeHostLabel("https://www.youtube.com/watch?v=private&token=xyz"), "www.youtube.com");
+  assert.equal(basenameOnly("https://example.invalid/clip.mp4%3Ftoken%3Dprivate"), "clip.mp4");
 });
 
 test("formatActivity prefers cleaned filename for videos and ignores promotional title", async () => {
@@ -124,4 +125,12 @@ test("formatActivity handles YouTube URL privacy and malformed metadata safely",
   assert.equal(yt.largeImageKey, "youtube");
   assert.ok(!yt.largeImageText.includes("token=secret"));
   assert.ok(!yt.largeImageText.includes("abc123"));
+  const stream = await formatActivity({
+    state: "playing", volume: 100,
+    information: { category: { meta: {
+      title: "C:\\private\\Track.flac",
+      now_playing: "https://user:pass@example.invalid/track?token=private",
+    } } },
+  });
+  assert.doesNotMatch(JSON.stringify(stream), /private|user:pass|token=/);
 });

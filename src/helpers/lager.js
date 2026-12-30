@@ -6,7 +6,7 @@ const entries = [];
 function sanitize(value) {
   if (typeof value !== 'string') return '[details omitted]';
   return value
-    .replace(/(password|token|authorization)\s*[:=]\s*[^\s,;]+/gi, '$1=[redacted]')
+    .replace(/(password|token|secret|authorization)\s*[:=]\s*(?:(?:Basic|Bearer)\s+)?[^\s,;]+/gi, '$1=[redacted]')
     .replace(/[\r\n\t]+/g, ' ')
     .slice(0, MAX_MESSAGE_LENGTH);
 }

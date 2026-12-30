@@ -269,14 +269,11 @@ class IpcTransport extends EventEmitter {
     this.pending.delete(frame.data.nonce);
     this.clock.clearTimeout(request.timer);
     if (frame.data.evt === 'ERROR') {
-      const raw = frame.data.data && typeof frame.data.data.message === 'string'
-        ? frame.data.data.message
-        : 'Discord rejected IPC request';
-      const sanitized = raw
-        .replace(/(password|token|secret|authorization)\s*[:=]\s*[^\s,;]+/gi, '$1=[redacted]')
-        .replace(/[\r\n\t]+/g, ' ')
-        .slice(0, 160);
-      request.reject(new Error(sanitized || 'Discord rejected IPC request'));
+      const message = frame.data.data?.message;
+      const safe = typeof message === 'string' && /^[a-z ]{1,160}$/i.test(message)
+        ? message
+        : 'Discord rejected IPC request [redacted]';
+      request.reject(new Error(safe));
     } else request.resolve(frame.data.data);
   }
 

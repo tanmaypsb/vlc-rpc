@@ -7,6 +7,7 @@ const cl = require("../helpers/configLoader.js");
 const config = cl.getOrInit("config.js");
 const {
   sanitizeText,
+  basenameOnly,
   cleanVideoTitle,
   cleanAudioFallbackTitle,
   parseTvEpisode,
@@ -45,8 +46,8 @@ async function fetchSafely(fetcherName, metadata) {
   let returnValue;
   try {
     returnValue = await fetchers[fetcherName](metadata);
-  } catch (err) {
-    console.log(err);
+  } catch {
+    log("Artwork provider failed");
   } finally {
     return returnValue ? returnValue : {};
   }
@@ -244,9 +245,7 @@ async function formatActivity(status) {
     type: 2,
     details: songTitle,
     // Sets album art depending on whats set in the file, or if album art cannot be found
-    largeImageKey:
-      artwork ||
-      "https://i.pinimg.com/originals/67/f6/cb/67f6cb14f862297e3c145014cdd6b635.jpg",
+    largeImageKey: artwork || "vlc",
     largeImageText: defaultLargeImageText,
     smallImageKey: status.state,
     smallImageText:
@@ -273,7 +272,7 @@ async function formatActivity(status) {
     }
     if (showname) {
       // if a tv show
-      output.details = cleanVideoTitle(showname, showname);
+      output.details = cleanVideoTitle(showname, "Video");
     }
     if (episode) {
       output.state = `Episode ${episode}`;
@@ -312,10 +311,11 @@ async function formatActivity(status) {
   }
 
   // Fit the details, status, image texts to Discord supported range [2, 128]
-  output.details = (output.details + "  ").substring(0, 128);
-  output.state = (output.state + "  ").substring(0, 128);
-  output.largeImageText = (output.largeImageText + "  ").substring(0, 128);
-  output.smallImageText = (output.smallImageText + "  ").substring(0, 128);
+  for (const field of ["details", "state", "largeImageText", "smallImageText"]) {
+    const value = String(output[field] || "");
+    const safe = /[\\/]/.test(value) ? basenameOnly(value) : sanitizeText(value.split(/[?#]/, 1)[0]);
+    output[field] = (safe + "  ").substring(0, 128);
+  }
 
   if (
     status.state === "playing" &&

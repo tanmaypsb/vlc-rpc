@@ -25,9 +25,10 @@ test("logger strips credential strings, omits structured playback data, and boun
   const originalLog = console.log;
   console.log = () => {};
   try {
-    logger("password=fixture-secret", { title: "private media" }, "x".repeat(300));
+    logger("password=fixture-secret", "Authorization: Basic fixture-auth", { title: "private media" }, "x".repeat(300));
     const entry = logger.getEntries().at(-1);
     assert.ok(!entry.message.includes("fixture-secret"));
+    assert.ok(!entry.message.includes("fixture-auth"));
     assert.ok(!entry.message.includes("private media"));
     assert.ok(entry.message.length <= 160);
     assert.ok(entry.message.includes("[redacted]"));
