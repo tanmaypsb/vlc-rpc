@@ -1,8 +1,7 @@
 #!/bin/bash
 
-DIR=$(dirname "$0")
-
-cd "$SDIR" || exit
+DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
+cd "$DIR" || exit 1
 
 pause() {
     read -p "Press any key to exit . . ."
@@ -10,10 +9,10 @@ pause() {
 }
 
 if ! [ -d "node_modules" ]; then
-    npm i --silent --production
-    if ! [ -d "node_modules" ]; then
+    if ! npm ci --omit=dev --silent; then
         echo "A problem occurred while installing modules. Ensure that npm is installed."
         pause
+        exit 1
     fi
 fi
 
@@ -25,7 +24,7 @@ else
         echo "Detected local Node.js executable, attempting to use it..."
         ./node src/app.js
     else
-        echo "Did not detect local Node.js executable, attempting to use `npm`..."
+        echo "Did not detect local Node.js executable, attempting to use npm..."
         npm start
     fi
 fi

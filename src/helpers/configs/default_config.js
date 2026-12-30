@@ -23,6 +23,9 @@ module.exports = {
   },
 
   rpc: {
+
+    // Disable external artwork and metadata provider requests by default
+    offlineArtwork: true,
     
     // Set the hover text for the images, accepts "title", "artist", "album", "volume" and "fetched".
     largeImageText: "fetched",

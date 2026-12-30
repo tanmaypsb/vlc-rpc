@@ -1,36 +1,21 @@
-/* eslint-disable comma-dangle */
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const vlcjs = require('vlc.js');
-const { config } = require('./configLoader.js').getOrInit('config.js');
+const MAX_MESSAGE_LENGTH = 160;
+const MAX_ENTRIES = 100;
 
-const client = new vlcjs.VLCClient(config);
-const destination = path.join(__dirname, '/../../logs/');
-const logs = [{
-  details: {
-    arch: os.arch(),
-    type: os.type()
-  }
-}];
+const entries = [];
+
+function sanitize(value) {
+  if (typeof value !== 'string') return '[details omitted]';
+  return value
+    .replace(/(password|token|authorization)\s*[:=]\s*[^\s,;]+/gi, '$1=[redacted]')
+    .replace(/[\r\n\t]+/g, ' ')
+    .slice(0, MAX_MESSAGE_LENGTH);
+}
 
 module.exports = (...args) => {
-  const log = {
-    msg: args,
-    time: Date.now()
-  };
-  client.getStatus()
-    .then((status) => {
-      log.status = status;
-      logs.push(log);
-    })
-    .catch((err) => {
-      log.status = err.message;
-      logs.push(log);
-    });
+  const message = args.map(sanitize).join(' ').slice(0, MAX_MESSAGE_LENGTH);
+  entries.push({ time: Date.now(), message });
+  if (entries.length > MAX_ENTRIES) entries.shift();
+  console.log(message);
 };
 
-process.on('exit', () => {
-  if (!fs.existsSync(destination)) fs.mkdirSync(destination);
-  fs.writeFileSync(`${destination}${Date.now()}.log`, JSON.stringify(logs));
-});
+module.exports.getEntries = () => entries.map((entry) => ({ ...entry }));

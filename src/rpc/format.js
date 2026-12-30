@@ -5,7 +5,6 @@
 const log = require("../helpers/lager.js");
 const cl = require("../helpers/configLoader.js");
 const config = cl.getOrInit("config.js");
-const { debug } = require("console");
 
 let staticOverridesFetcher = new (require("./staticOverridesFetcher.js"))(
   cl.getOrInit("staticoverrides.js")
@@ -121,7 +120,16 @@ async function combinedFetch(
   return { artworkUrl, artworkFrom, joinUrl, joinFrom };
 }
 
-module.exports = async (status) => {
+async function resolveMediaLinks(metadata) {
+  if (config.rpc.offlineArtwork !== false) return {};
+  return combinedFetch(
+    config.rpc.whereToFetchOnline,
+    config.rpc.changeButtonProvider,
+    metadata
+  );
+}
+
+async function formatActivity(status) {
   // if playback is stopped
   if (status.state === "stopped") {
     return {
@@ -180,11 +188,7 @@ module.exports = async (status) => {
     joinUrl,
     joinLabel;
   {
-    const fetchResult = await combinedFetch(
-      config.rpc.whereToFetchOnline,
-      config.rpc.changeButtonProvider,
-      meta
-    );
+    const fetchResult = await resolveMediaLinks(meta);
 
     // Use artwork URL if present
     if (fetchResult.artworkUrl) {
@@ -204,13 +208,7 @@ module.exports = async (status) => {
   }
 
   if (config.debug === "true") {
-    console.log("Cache loaded from file.");
-    console.log(artwork);
-    console.log(status.state);
-    console.log(fetched);
-    console.log(meta);
-    console.log(songTitle);
-    console.log(status.stats.decodedvideo);
+    log("Activity formatted", status.state);
   }
 
   // Find the correct artist name to display
@@ -334,4 +332,7 @@ module.exports = async (status) => {
   }
   log("Format output", output);
   return output;
-};
+}
+
+formatActivity.resolveMediaLinks = resolveMediaLinks;
+module.exports = formatActivity;

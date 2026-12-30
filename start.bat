@@ -1,10 +1,11 @@
 @echo off
+cd /d "%~dp0" || exit /b 1
 if NOT EXIST node_modules (
     ECHO Did not detect node_modules directory; Installing modules...
-    CALL npm i --production --silent
-    if NOT EXIST node_modules (
+    CALL npm ci --omit=dev --silent
+    if errorlevel 1 (
         START CMD /C "ECHO A problem occurred while installing modules. Ensure that npm is installed. && PAUSE"
-        EXIT
+        EXIT /B 1
     )
     ECHO Modules installed.
 )
@@ -13,7 +14,7 @@ if exist node.exe (
     ECHO Detected local Node.js executable, attempting to use it...
     CALL node.exe --trace-deprecation src/app.js
 ) else (
-    ECHO Did not detect local Node.js executable, attempting to use `npm`...
+    ECHO Did not detect local Node.js executable, attempting to use npm...
     CALL npm start
 )
 

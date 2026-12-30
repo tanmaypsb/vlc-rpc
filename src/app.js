@@ -30,7 +30,7 @@ function randomPass() {
 // Use a random password if none is supplied
 if (config.vlc.password === "") config.vlc.password = randomPass();
 
-log('Started, config', config);
+log('Application started');
 if (!(config.rpc.detached || process.argv.includes('detached'))) {
 	if (process.platform === "win32") {
 		if (!fs.existsSync(platformDefaults.win32)) {
