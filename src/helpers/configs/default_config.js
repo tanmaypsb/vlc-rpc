@@ -33,7 +33,7 @@ module.exports = {
     smallImageText: "volume",
 
     // The Discord application ID for the rich presence
-    id: '1032293686098272316',
+    id: '1587782780748832932',
 
     // How frequently in milliseconds to check for updates
     updateInterval: 1000,
@@ -70,10 +70,6 @@ module.exports = {
     // Detached mode is the default: open VLC normally after one-time HTTP configuration.
     // Set to false only if you want vlc-rpc to spawn VLC itself.
     detached: true,
-
-    // Changes the big icon of the rich presence
-    // Some of the available icons are: vlc, vlcflat, vlcblue, vlcneon, vlcxmas
-    largeIcon: "vlc",
 
   },
 

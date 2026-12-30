@@ -42,5 +42,12 @@ module.exports.getOrInit = (configName) => {
       if (error.code !== 'EEXIST') throw error;
     }
   }
-  return require(configPath);
+  const config = require(configPath);
+  // Migrate only the inherited ID. User configs are executable JavaScript and
+  // may contain comments, computed values or credentials that must stay intact.
+  if (configName === 'config.js' && config?.rpc?.id === '1032293686098272316') {
+    const { id } = require('./configs/default_config.js').rpc;
+    return { ...config, rpc: { ...config.rpc, id } };
+  }
+  return config;
 };

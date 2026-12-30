@@ -122,7 +122,9 @@ test("formatActivity handles YouTube URL privacy and malformed metadata safely",
       },
     },
   });
-  assert.equal(yt.largeImageKey, "youtube");
+  assert.equal(yt.largeImageKey, "vlc");
+  assert.equal(yt.smallImageKey, "playing");
+  assert.equal(yt.largeImageText.trim(), "www.youtube.com");
   assert.ok(!yt.largeImageText.includes("token=secret"));
   assert.ok(!yt.largeImageText.includes("abc123"));
   const stream = await formatActivity({
@@ -133,4 +135,28 @@ test("formatActivity handles YouTube URL privacy and malformed metadata safely",
     } } },
   });
   assert.doesNotMatch(JSON.stringify(stream), /private|user:pass|token=/);
+});
+
+test("formatter emits only supported playback assets for legacy and unknown states", async () => {
+  const config = require("../src/helpers/configLoader").getOrInit("config.js");
+  const previous = config.rpc.largeIcon;
+  config.rpc.largeIcon = "vlcneon";
+  try {
+    for (const state of ["playing", "paused", "stopped", "buffering", "unavailable"]) {
+      const activity = await formatActivity({
+        state, volume: 100,
+        information: { category: { meta: { title: "Fixture" } } },
+      });
+      assert.equal(activity.largeImageKey, "vlc");
+      if (["playing", "paused", "stopped"].includes(state)) {
+        assert.equal(activity.smallImageKey, state);
+      } else {
+        assert.equal(activity.smallImageKey, undefined);
+        assert.equal(activity.smallImageText, undefined);
+      }
+    }
+  } finally {
+    if (previous === undefined) delete config.rpc.largeIcon;
+    else config.rpc.largeIcon = previous;
+  }
 });

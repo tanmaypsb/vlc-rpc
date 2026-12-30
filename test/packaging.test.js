@@ -25,6 +25,37 @@ test("configLoader respects VLC_RPC_CONFIG_DIR override", () => {
   }
 });
 
+test("config migration selects the new default while preserving custom IDs and source files", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "vlc-rpc-migration-"));
+  const previous = process.env.VLC_RPC_CONFIG_DIR;
+  const current = "1587782780748832932";
+  try {
+    process.env.VLC_RPC_CONFIG_DIR = path.join(root, "fresh");
+    assert.equal(configLoader.getOrInit("config.js").rpc.id, current);
+    for (const [sourceId, expected] of [
+      ["1032293686098272316", current],
+      [current, current],
+      ["1234567890123456789", "1234567890123456789"],
+    ]) {
+      const dir = path.join(root, sourceId);
+      fs.mkdirSync(dir);
+      process.env.VLC_RPC_CONFIG_DIR = dir;
+      const file = path.join(dir, "config.js");
+      const source = `// Keep my settings\r\nmodule.exports = { rpc: { id: "${sourceId}", sleepTime: 20 }, vlc: { port: 9090 } };\r\n`;
+      fs.writeFileSync(file, source);
+      const config = configLoader.getOrInit("config.js");
+      assert.equal(config.rpc.id, expected);
+      assert.equal(config.rpc.sleepTime, 20);
+      assert.equal(config.vlc.port, 9090);
+      assert.equal(fs.readFileSync(file, "utf8"), source);
+    }
+  } finally {
+    if (previous === undefined) delete process.env.VLC_RPC_CONFIG_DIR;
+    else process.env.VLC_RPC_CONFIG_DIR = previous;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("restoreVlcRcSettings restores unchanged keys and preserves subsequent user edits", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vlc-rpc-restore-"));
   const vlcrcPath = path.join(dir, "vlcrc");

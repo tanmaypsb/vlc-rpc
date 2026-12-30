@@ -143,7 +143,7 @@ async function formatActivity(status) {
     return {
       state: "Stopped",
       details: "Nothing is playing",
-      largeImageKey: config.rpc.largeIcon,
+      largeImageKey: "vlc",
       smallImageKey: "stopped",
       instance: true,
     };
@@ -179,7 +179,7 @@ async function formatActivity(status) {
   }
 
   // Fetch artwork and join URLs
-  let artwork = config.rpc.largeIcon,
+  let artwork = "vlc",
     fetched = "Nowhere",
     joinUrl,
     joinLabel;
@@ -187,7 +187,7 @@ async function formatActivity(status) {
     const fetchResult = await resolveMediaLinks(meta);
 
     // Use artwork URL if present
-    if (fetchResult.artworkUrl) {
+    if (typeof fetchResult.artworkUrl === "string" && /^https?:\/\//i.test(fetchResult.artworkUrl)) {
       artwork = fetchResult.artworkUrl;
       fetched = fetchResult.artworkFrom;
     }
@@ -245,9 +245,9 @@ async function formatActivity(status) {
     type: 2,
     details: songTitle,
     // Sets album art depending on whats set in the file, or if album art cannot be found
-    largeImageKey: artwork || "vlc",
+    largeImageKey: artwork,
     largeImageText: defaultLargeImageText,
-    smallImageKey: status.state,
+    smallImageKey: ["playing", "paused"].includes(status.state) ? status.state : undefined,
     smallImageText:
       hoverTexts[1] || `Volume: ${Math.round(status.volume / 2.56)}%`,
     instance: true,
@@ -267,7 +267,7 @@ async function formatActivity(status) {
     output.type = 3;
     if (meta["YouTube Start Time"] !== undefined) {
       // if youtube video — expose only hostname, never query parameters or credentials
-      output.largeImageKey = "youtube";
+      output.largeImageKey = "vlc";
       output.largeImageText = safeHostLabel(meta.url);
     }
     if (showname) {
@@ -316,6 +316,7 @@ async function formatActivity(status) {
     const safe = /[\\/]/.test(value) ? basenameOnly(value) : sanitizeText(value.split(/[?#]/, 1)[0]);
     output[field] = (safe + "  ").substring(0, 128);
   }
+  if (!output.smallImageKey) delete output.smallImageText;
 
   if (
     status.state === "playing" &&
