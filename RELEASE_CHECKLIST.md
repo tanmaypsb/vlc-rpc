@@ -9,5 +9,8 @@
 - [x] Review Windows credential inheritance and verify that a backup made after setup and the restore manifest can contain the VLC password.
 - [ ] Confirm visible activity selection in Discord and Windows sign-in separately.
 - [x] Apply the approved VLC RPC 2.0.0 branding and verify the new application ID and four assets using native Discord IPC.
-- [ ] Verify final 2.0.0 artifact checksums, privacy and licenses.
+- [x] Verify final 2.0.0 artifact checksums, privacy and licenses. Confirm 32 production dependencies and all corresponding notices.
+- [x] Run 54/54 tests on Linux and native Windows with the standalone runtime and system Node absent from Windows PATH.
+- [x] Upgrade 1.3.1 to 2.0.0 in an isolated profile, verify the effective application ID and compare 561 installed files to staging. Verify uninstall and configuration preservation.
+- [x] Verify the final portable build with native VLC and Discord Desktop. Playback, pause, resume and clear each received a matching acknowledgement.
 - [ ] Obtain separate publication authorization.
