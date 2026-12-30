@@ -1,12 +1,13 @@
-; Inno Setup 6 installer script for vlc-rpc (Windows x64, per-user, unsigned).
+; Inno Setup 6 installer script for VLC RPC (Windows x64, per-user, unsigned).
 ; Build via: scripts\build-release.ps1 (requires ISCC.exe from Inno Setup 6).
 
-#define AppName "vlc-rpc"
+#define AppName "VLC RPC"
+#define AppSlug "vlc-rpc"
 #ifndef AppVersion
-  #define AppVersion "1.3.1"
+  #define AppVersion "2.0.0"
 #endif
-#define AppPublisher "vlc-rpc contributors (MIT)"
-#define AppURL "https://github.com/GreenDiscord/vlc-rpc"
+#define AppPublisher "XAIDEN"
+#define AppURL "https://github.com/tanmaypsb/vlc-rpc"
 #define StagingDir "..\dist\staging\vlc-rpc-win-x64"
 
 [Setup]
@@ -16,7 +17,7 @@ AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
 AppPublisherURL={#AppURL}
 AppSupportURL={#AppURL}/issues
-DefaultDirName={localappdata}\Programs\{#AppName}
+DefaultDirName={localappdata}\Programs\{#AppSlug}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 AllowNoIcons=yes
@@ -25,7 +26,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
-OutputBaseFilename={#AppName}-{#AppVersion}-win-x64-setup
+OutputBaseFilename={#AppSlug}-{#AppVersion}-win-x64-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -37,7 +38,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "configurevlc"; Description: "Configure VLC loopback HTTP and single-instance mode (close VLC first, backs up vlcrc)"; Flags: unchecked
-Name: "startup"; Description: "Start vlc-rpc silently when Windows signs in"; Flags: unchecked
+Name: "startup"; Description: "Start VLC RPC silently when Windows signs in"; Flags: unchecked
 
 [Files]
 Source: "{#StagingDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "portable.flag,config\*"
@@ -46,7 +47,7 @@ Source: "{#StagingDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Name: "{autoprograms}\{#AppName}"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\scripts\start-hidden.vbs"""; WorkingDir: "{app}"
 
 [Run]
-Filename: "{sys}\wscript.exe"; Parameters: """{app}\scripts\start-hidden.vbs"""; Description: "Start vlc-rpc silently now"; Flags: postinstall nowait skipifsilent unchecked
+Filename: "{sys}\wscript.exe"; Parameters: """{app}\scripts\start-hidden.vbs"""; Description: "Start VLC RPC silently now"; Flags: postinstall nowait skipifsilent unchecked
 
 [Code]
 function RunHelper(Exe, Params: String): Boolean;
@@ -85,9 +86,9 @@ begin
   else if WizardIsTaskSelected('startup') and
           FileExists(ExpandConstant('{userstartup}\vlc-rpc.lnk')) and
           not FileExists(ExpandConstant('{app}\unins000.exe')) then
-    Result := 'Another vlc-rpc startup shortcut exists. Clear the startup option to continue.'
+    Result := 'Another VLC RPC startup shortcut exists. Clear the startup option to continue.'
   else if not StopInstance then
-    Result := 'Close this vlc-rpc instance before upgrading.';
+    Result := 'Close this VLC RPC instance before upgrading.';
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -98,13 +99,13 @@ begin
   if not RunNode('"{app}\scripts\setup-vlc-http.js" --init') then
     RaiseException('Could not initialize per-user configuration.');
   if WizardIsTaskSelected('startup') and not Startup('Check') then
-    RaiseException('Another deployment owns the vlc-rpc startup shortcut.');
+    RaiseException('Another deployment owns the VLC RPC startup shortcut.');
   if WizardIsTaskSelected('configurevlc') and
      not RunNode('"{app}\scripts\setup-vlc-http.js" --apply') then
     RaiseException('VLC setup failed. Close VLC, check the port and retry setup.');
   if WizardIsTaskSelected('startup') then Action := 'Enable' else Action := 'Disable';
   if not Startup(Action) then
-    RaiseException('Startup update failed. Check for another vlc-rpc shortcut.');
+    RaiseException('Startup update failed. Check for another VLC RPC shortcut.');
 end;
 
 function InitializeUninstall: Boolean;
@@ -112,6 +113,6 @@ begin
   Result := StopInstance and Startup('Disable') and
     RunNode('"{app}\scripts\setup-vlc-http.js" --restore');
   if not Result then
-    SuppressibleMsgBox('Could not stop vlc-rpc or restore its settings. Check the setup scripts before retrying.',
+    SuppressibleMsgBox('Could not stop VLC RPC or restore its settings. Check the setup scripts before retrying.',
       mbError, MB_OK, IDOK);
 end;

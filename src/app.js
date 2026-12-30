@@ -51,7 +51,7 @@ if (!isLoopbackHost(config.vlc.address)) {
 
 const lock = acquireInstanceLock({ lockPath, appRoot });
 if (!lock.acquired) {
-	log('Another vlc-rpc instance is already running');
+	log('Another VLC RPC instance is already running');
 	process.exit(0);
 }
 

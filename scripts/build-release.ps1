@@ -33,7 +33,7 @@ New-Item -ItemType Directory -Path $StagingDir -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $StagingDir "runtime") -Force | Out-Null
 
 # Copy application sources and metadata (never copy developer config/ or lockfiles).
-foreach ($item in @("src", "LICENSE", "README.md", "RELEASE_NOTES.md", "package.json", "package-lock.json", "example.png", "scripts\start-hidden.vbs", "scripts\setup-vlc-http.js", "scripts\manage-startup.ps1")) {
+foreach ($item in @("src", "LICENSE", "README.md", "RELEASE_NOTES.md", "package.json", "package-lock.json", "scripts\start-hidden.vbs", "scripts\setup-vlc-http.js", "scripts\manage-startup.ps1")) {
   $srcPath = Join-Path $RepoDir $item
   $destination = Join-Path $StagingDir $item
   New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
@@ -43,7 +43,7 @@ foreach ($item in @("src", "LICENSE", "README.md", "RELEASE_NOTES.md", "package.
 # Bundle Windows x64 Node.js runtime and license notices.
 Copy-Item -LiteralPath $NodeExe -Destination (Join-Path $StagingDir "runtime\node.exe") -Force
 $Notices = @()
-$Notices += "THIRD-PARTY NOTICES FOR vlc-rpc"
+$Notices += "THIRD-PARTY NOTICES FOR VLC RPC"
 $Notices += "==============================="
 $Notices += ""
 $Notices += "This distribution is UNSIGNED. Windows SmartScreen may display a warning."

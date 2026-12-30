@@ -1,4 +1,4 @@
-' Silent background launcher for vlc-rpc (no console window).
+' Silent background launcher for VLC RPC (no console window).
 Option Explicit
 
 Dim shell, fso, scriptDir, repoDir, bundledNode, nodeExe, appJs, cmd

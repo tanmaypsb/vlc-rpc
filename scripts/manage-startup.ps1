@@ -12,7 +12,7 @@ $WshShell = New-Object -ComObject WScript.Shell
 $Exists = Test-Path -LiteralPath $ShortcutPath
 $Owned = $Exists -and $WshShell.CreateShortcut($ShortcutPath).Arguments -eq "`"$LauncherVbs`""
 if ($Action -in @("Check", "Enable") -and $Exists -and -not $Owned) {
-  throw "Another deployment owns the vlc-rpc startup shortcut."
+  throw "Another deployment owns the VLC RPC startup shortcut."
 }
 
 switch ($Action) {
@@ -33,7 +33,7 @@ switch ($Action) {
     $Shortcut.Arguments = "`"$LauncherVbs`""
     $Shortcut.WorkingDirectory = $RepoDir
     $Shortcut.WindowStyle = 7
-    $Shortcut.Description = "Start vlc-rpc silently in the background"
+    $Shortcut.Description = "Start VLC RPC silently in the background"
     $Shortcut.Save()
     Write-Output "Enabled startup shortcut: $ShortcutPath"
   }
