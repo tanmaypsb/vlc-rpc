@@ -22,22 +22,27 @@ jobs:
           npm run build --if-present
           npm test
       - name: Get Version From package.json
+        if: github.event_name == 'workflow_dispatch'
         id: get-version
         uses: beaconbrigade/package-json-version@v0.3
         with:
           path: .
       - uses: ./.github/actions/nodeci-build-windows
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: vlc-rpc-v${{steps.get-version.outputs.version}}-nightly${{env.NOW}}-bundled-win-x64
       - uses: ./.github/actions/nodeci-build-linux
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: vlc-rpc-v${{steps.get-version.outputs.version}}-nightly${{env.NOW}}-bundled-linux-x64
       - name: Archive code coverage results
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: code-coverage-report
           path: output/test/code-coverage.html
       - name: Delete existing nightly assets
+        if: github.event_name == 'workflow_dispatch'
         run: |
           assets=$(gh release view nightly --json assets --jq '.assets[].name' 2>/dev/null || echo "")
           for asset in $assets; do
@@ -46,6 +51,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   
       - name: Update nightly release
+        if: github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: nightly
