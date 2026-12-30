@@ -68,7 +68,7 @@ module.exports = {
     showStopped: false,
 
     // Detached mode is the default: open VLC normally after one-time HTTP configuration.
-    // Set to false only if you want vlc-rpc to spawn VLC itself.
+    // Set to false only if you want VLC RPC to spawn VLC itself.
     detached: true,
 
   },

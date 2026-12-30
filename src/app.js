@@ -1,7 +1,4 @@
-/**
- * Starting point for
- * vlc-discord-rpc
- */
+// VLC RPC entry point.
 const { spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');

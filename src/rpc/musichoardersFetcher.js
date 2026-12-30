@@ -3,6 +3,7 @@ const axios = require('axios');
 const fs = require('fs');
 const levenshtein = require("js-levenshtein");
 const path = require('path');
+const { version } = require('../../package.json');
 
 /**
  * Caching fetcher for [MusicHoarders](https://covers.musichoarders.xyz/)
@@ -114,7 +115,7 @@ class MusicHoardersFetcher
         };
 
         const response = await axios.post(MusicHoardersFetcher.#apiUrl,
-                                          data, { headers: { 'User-Agent':'VLC-RPC V1.2' }});
+                                          data, { headers: { 'User-Agent': `VLC-RPC/${version}` }});
         const albumsData = response.data.split("\n").map((line) => {
           try {
             if (line.trim().length > 0) {
