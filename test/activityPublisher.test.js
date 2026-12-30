@@ -327,6 +327,11 @@ test("reconnect resets retry exhaustion and republishes retained desired state",
   await flush();
   assert.equal(fake.activeCount(), 0); // Exhausted retries.
 
+  // Duplicate same desired state must not bypass active retry backoff or exhaustion.
+  publisher.setDesired({ type: 2, details: "Stuck Track" });
+  await flush();
+  assert.equal(transport.requests.length, 2);
+
   // Reconnect must reset retries and republish the retained desired track.
   transport.disconnect();
   transport.ready();
@@ -336,6 +341,36 @@ test("reconnect resets retry exhaustion and republishes retained desired state",
   transport.requests[2].resolve({});
   await flush();
   assert.equal(publisher.acknowledged.details, "Stuck Track");
+
+  await publisher.shutdown();
+});
+
+test("re-submitting identical desired state cannot bypass pending retry backoff", async () => {
+  const fake = createFakeClock();
+  const transport = new FakeTransport();
+  const publisher = new ActivityPublisher({
+    transport,
+    pid: 100,
+    clock: fake.clock,
+    retryBaseMs: 1000,
+    retryMaxMs: 4000,
+    maxRetries: 3,
+  });
+  publisher.start();
+  transport.ready();
+
+  publisher.setDesired({ type: 2, details: "Track A" });
+  await flush();
+  transport.requests[0].reject(new Error("timeout"));
+  await flush();
+  assert.equal(fake.activeCount(), 1);
+  assert.equal(fake.scheduled.at(-1), 1000);
+
+  // Re-submitting identical state must keep the pending retry timer intact.
+  publisher.setDesired({ type: 2, details: "Track A" });
+  await flush();
+  assert.equal(transport.requests.length, 1);
+  assert.equal(fake.activeCount(), 1);
 
   await publisher.shutdown();
 });

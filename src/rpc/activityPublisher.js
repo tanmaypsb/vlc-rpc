@@ -140,8 +140,10 @@ class ActivityPublisher extends EventEmitter {
     if (changed) {
       this.desiredVersion += 1;
       this.resetRetries();
+      this.flush();
+    } else if (this.retryTimer === null && this.retryCount < this.maxRetries) {
+      this.flush();
     }
-    this.flush();
   }
 
   flush() {
@@ -175,6 +177,7 @@ class ActivityPublisher extends EventEmitter {
         this.acknowledged = snapshot.activity;
         this.acknowledgedSerialized = snapshot.serialized;
         this.resetRetries();
+        this.emit("published", snapshot.activity === null ? "clear" : "set");
         if (this.transport.state === "ready" && this.desiredSerialized !== this.acknowledgedSerialized) {
           this.flush();
         }
