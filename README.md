@@ -4,6 +4,16 @@
 
 Open media in VLC as usual. VLC RPC reads playback state from VLC over loopback HTTP and publishes the title, artwork and progress to Discord Desktop. It clears the activity when playback stops.
 
+## Download v2.0.0 for Windows 11 x64
+
+Choose one package. Both include Node.js 24.24.0 and the required dependencies.
+
+- [Windows installer](https://github.com/tanmaypsb/vlc-rpc/releases/download/v2.0.0/vlc-rpc-2.0.0-win-x64-setup.exe) — per-user installation, optional startup and uninstaller.
+- [Portable ZIP](https://github.com/tanmaypsb/vlc-rpc/releases/download/v2.0.0/vlc-rpc-2.0.0-win-x64-portable.zip) — extract to a private folder and run the included launcher.
+- [SHA256SUMS.txt](https://github.com/tanmaypsb/vlc-rpc/releases/download/v2.0.0/SHA256SUMS.txt) — verify the download before running it.
+
+**Both packages are unsigned.** Windows SmartScreen may show an unknown publisher warning. See the [v2.0.0 release notes](https://github.com/tanmaypsb/vlc-rpc/releases/tag/v2.0.0) for verification results and limitations.
+
 ## Features
 
 - **Normal VLC launches**: Works with ordinary File Explorer launches after a one-time, consent-based loopback HTTP setup.
@@ -16,18 +26,16 @@ Open media in VLC as usual. VLC RPC reads playback state from VLC over loopback 
 
 ## Requirements
 
-- Windows 11 (x64) or Linux
+- Windows 11 x64 for the tested desktop integration and standalone packages.
 - [VLC Media Player](https://www.videolan.org/)
 - [Discord Desktop](https://discord.com/)
-- No separate Node.js, npm, Git, Python, or WSL installation is required for the standalone Windows portable ZIP or installer.
+- The standalone installer and ZIP run without a separate Node.js, npm, Git, Python or WSL installation.
 
 ## Installation (Windows)
 
 Choose one deployment per VLC profile. Close VLC before changing its settings. If another copy already monitors VLC, check which copy owns the startup shortcut and which password matches VLC before switching.
 
 Check the downloaded file against the corresponding line in `SHA256SUMS.txt` using `Get-FileHash -Algorithm SHA256 <file>`.
-
-> **Unsigned builds**: Release artifacts built locally are **unsigned**. Windows SmartScreen may display an "Unknown publisher" warning. Do not bypass warnings for untrusted binaries; verify SHA-256 checksums against `SHA256SUMS.txt`.
 
 ### Option 1: Portable ZIP (no installer required)
 
@@ -49,7 +57,9 @@ Run `vlc-rpc-2.0.0-win-x64-setup.exe` as your normal Windows user. The default l
 
 Launch from the Start menu or select the final launch option. To upgrade, run the newer installer in the same directory. Setup stops its own background instance and retains `%APPDATA%\vlc-rpc`. Use Windows **Settings → Apps → Installed apps** to uninstall. Close VLC first so it can save its settings before restoration. The uninstaller removes its own shortcut and restores managed settings that still match the applied values. User configuration and backups remain available.
 
-### Option 3: From Source (Development)
+### From source for development
+
+The regression suite runs on Linux and native Windows. Live VLC and Discord Desktop integration was verified on Windows 11 x64.
 
 ```bash
 git clone https://github.com/tanmaypsb/vlc-rpc.git
@@ -161,6 +171,7 @@ Licensed under the [MIT License](./LICENSE).
 Copyright (c) 2022 Green Discord, DylHack, PigPog.
 
 Upstream projects and contributors
+
 - [greendoescode/vlc-rpc](https://github.com/greendoescode/vlc-rpc)
 - [PigPog's VLC Discord RPC](https://github.com/Pigpog/vlc-discord-rpc)
 
