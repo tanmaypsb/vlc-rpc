@@ -1,16 +1,18 @@
 ' Silent background launcher for vlc-rpc (no console window).
 Option Explicit
 
-Dim shell, fso, scriptDir, repoDir, nodeExe, appJs, cmd
+Dim shell, fso, scriptDir, repoDir, bundledNode, nodeExe, appJs, cmd
 Set shell = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
 
 scriptDir = fso.GetParentFolderName(WScript.ScriptFullName)
 repoDir = fso.GetParentFolderName(scriptDir)
 appJs = fso.BuildPath(repoDir, "src\app.js")
+bundledNode = fso.BuildPath(repoDir, "runtime\node.exe")
 
-nodeExe = "C:\node-v24.15.0-win-x64\node.exe"
-If Not fso.FileExists(nodeExe) Then
+If fso.FileExists(bundledNode) Then
+  nodeExe = bundledNode
+Else
   nodeExe = "node"
 End If
 

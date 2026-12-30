@@ -1,95 +1,133 @@
 # VLC-RPC
 
-![GitHub License](https://img.shields.io/github/license/greendoescode/vlc-rpc) ![Discord](https://img.shields.io/discord/1044078573142687814)
-
-VLC-RPC is a Discord-rich presence integration for the VLC media player. This fork of [PigPog's VLC Discord RPC](https://github.com/Pigpog/vlc-discord-rpc) adds automatic album art.
+Discord Rich Presence for VLC media player. This fork of [greendoescode/vlc-rpc](https://github.com/greendoescode/vlc-rpc) (originally forked from [PigPog's VLC Discord RPC](https://github.com/Pigpog/vlc-discord-rpc)) replaces the legacy `discord-rpc` dependency with a dependency-free Node.js IPC transport, adds acknowledged single-flight publishing, runs silently in the background with normal VLC File Explorer launches, and cleans video filenames while enforcing offline privacy defaults.
 
 ![Example](./example.png)
 
-Join our community on [Discord](https://discord.gg/CHegxjdFCD).
-
-## Table of Contents
-
-- [Features](#features)
-- [Installation](#installation)
-  - [Common Requirements](#common-requirements)
-  - [Using Prebuilt Release](#using-prebuilt-release)
-  - [Using Manual Build](#using-manual-build)
-- [Configuration](#configuration)
-- [Limitations](#limitations)
-- [Known Bugs](#known-bugs)
-- [Nightly Builds](#nightly-builds)
-- [Development](#development)
-- [License](#license)
-- [Contact](#contact)
-
 ## Features
 
-- Displays currently playing media in Discord
-- Automatic album art display
-- Easy to configure
+- **Normal VLC launches**: Works with ordinary File Explorer launches after a one-time, consent-based loopback HTTP setup.
+- **Silent background operation**: Detached mode is the default; runs with no console window and prevents duplicate instances via a PID lockfile.
+- **Dependency-free Discord IPC**: Custom framed IPC transport with UTF-8-safe decoding, nonce-correlated acknowledgements, ping/pong, generation isolation, and bounded exponential reconnect backoff (`1s`–`30s`).
+- **Acknowledged activity publisher**: Retains the latest desired state while disconnected, republishes after `READY`, prevents stale acknowledgements from suppressing newer states, and explicitly clears presence on stop/pause grace.
+- **Clean video titles & privacy**: Strips paths, URL query parameters, extensions, and release/codec/audio tags while preserving movie titles and release years (e.g., `The Witch (2015) 1080p BluRay ORG. [Dual Audio].mkv` → `The Witch (2015)`). TV episode patterns (`SxxEyy`, `SxEE`, `Exx`) are parsed cleanly.
+- **Offline artwork by default**: External metadata and artwork provider requests are disabled by default (`offlineArtwork: true`).
+- **Loopback-only security**: VLC HTTP binds exclusively to `127.0.0.1` (or `localhost`/`::1`) with a unique auto-generated password.
 
-## Installation
+## Requirements
 
-You can install VLC-RPC by downloading a prebuilt archive or by building the project yourself.
+- Windows 11 (x64) or Linux
+- [VLC Media Player](https://www.videolan.org/)
+- [Discord Desktop](https://discord.com/)
+- No separate Node.js, npm, Git, Python, or WSL installation is required for the standalone Windows portable ZIP or installer.
 
-### Common Requirements
+## Installation (Windows)
 
-- [VLC Media Player](https://www.videolan.org/index.html)
-- [Discord Desktop Client](https://discord.com/)
+> **Unsigned builds**: Release artifacts built locally are **unsigned**. Windows SmartScreen may display an "Unknown publisher" warning. Do not bypass warnings for untrusted binaries; verify SHA-256 checksums against `SHA256SUMS.txt`.
 
-### Using Prebuilt Release
+### Option 1: Portable ZIP (no installer required)
 
-1. [Download the latest release for your platform](https://github.com/GreenDiscord/vlc-rpc/releases).
-2. Unzip the downloaded file.
-3. Launch `start.bat` (on Windows) or `start.sh` (on Linux).
-4. Play media in the VLC window that opens.
+1. Extract `vlc-rpc-1.3.1-win-x64-portable.zip` to a folder of your choice (spaces in paths are supported).
+2. Run one-time VLC HTTP setup (creates a timestamped backup of `%APPDATA%\vlc\vlcrc`):
+   ```powershell
+   .\runtime\node.exe scripts\setup-vlc-http.js --dry-run
+   .\runtime\node.exe scripts\setup-vlc-http.js --apply
+   ```
+3. Optional — start silently at Windows sign-in:
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manage-startup.ps1 -Action Enable
+   ```
+4. Launch silently right away via `scripts\start-hidden.vbs` (or double-click it), then open any movie in VLC normally.
 
-### Using Manual Build
+### Option 2: Inno Setup Installer
 
-#### Additional Requirements
+The installer script is provided at `packaging/vlc-rpc.iss`. Build it on a Windows machine with Inno Setup 6 installed:
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-release.ps1
+```
+The installer installs per-user under `%LOCALAPPDATA%\Programs\vlc-rpc`, stores configuration in `%APPDATA%\vlc-rpc\config.js` (preserved across upgrades), offers consent-based VLC HTTP setup and optional startup, and selectively restores only unmodified VLC settings on uninstall.
 
-- [Node.js and NPM](https://nodejs.org/en/)
+### Option 3: From Source (Development)
 
-#### Steps
-
-1. Clone the repository:
-   `git clone https://github.com/greendoescode/vlc-rpc.git`
-2. Navigate to the cloned repository directory:
-   `cd vlc-rpc`
-3. Launch `start.bat` (on Windows) or `start.sh` (on Linux).
-4. Alternatively, install the dependencies with:
-   `npm install`
+```bash
+git clone <your-fork-url>
+cd vlc-rpc
+npm ci
+npm test
+node src/app.js
+```
 
 ## Configuration
 
-Configuration is done by editing the `config/config.js` file. This file is created when first starting VLC-RPC.
+- **Installed mode**: `%APPDATA%\vlc-rpc\config.js`
+- **Portable mode** (contains `portable.flag`) or existing local `config/config.js`: `<app-dir>\config\config.js`
+- **Custom override**: set environment variable `VLC_RPC_CONFIG_DIR`.
 
-Each option in the configuration file is explained by a comment above it. For advanced features, see [ADVANCED.md](./advanced.md).
+Key defaults:
+- `rpc.detached: true` — monitors VLC launched normally by you.
+- `rpc.offlineArtwork: true` — disables external artwork/metadata requests.
+- `rpc.showStopped: false` — clears Discord presence when playback stops.
+- `rpc.sleepTime: 30000` — clears presence after 30 seconds paused.
+- `rpc.updateInterval: 1000` — polls VLC every second (single-flight).
+- `vlc.address: "127.0.0.1"`, `vlc.port: 8080`, `vlc.password: "<auto-generated>"` — loopback-only HTTP.
+
+### Rollback & Uninstall
+
+```powershell
+# Disable startup shortcut
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manage-startup.ps1 -Action Disable
+
+# Selectively restore only VLC settings still matching what vlc-rpc wrote
+.\runtime\node.exe scripts\setup-vlc-http.js --restore
+
+# Or full rollback from timestamped backup
+.\runtime\node.exe scripts\setup-vlc-http.js --rollback "<backup-path>"
+```
+
+## Privacy
+
+- VLC HTTP is strictly restricted to loopback (`127.0.0.1`, `localhost`, `::1`).
+- Passwords are randomly generated (`24` bytes `base64url`), stored with owner-only permissions where supported, and never logged.
+- Full filesystem paths, URL query strings, credentials, and raw Discord `ERROR` secrets are stripped or redacted in both presence payloads and diagnostics.
+- External artwork/metadata fetches are disabled by default.
+
+## Architecture
+
+```
+VLC HTTP (127.0.0.1:8080)
+  → PlaybackController (single-flight poll, pause grace, seek/media sync)
+  → metadata.js / format.js (filename cleanup, privacy sanitization)
+  → ActivityPublisher (desired / in-flight / acknowledged state, bounded retry)
+  → IpcTransport (custom framed IPC, nonce acks, exponential reconnect)
+  → Discord Desktop (\\?\pipe\discord-ipc-N)
+```
 
 ## Limitations
 
-- When running multiple concurrent instances, only the first-opened instance of VLC will have a rich presence.
-- This program does NOT allow you to stream media to others.
+- Single-instance policy: one loopback HTTP endpoint monitors one VLC instance (`one-instance=1` is enabled by setup so File Explorer launches reuse the monitored instance).
+- Another running Discord Rich Presence app can compete for or mask VLC presence on your profile.
+- Unsigned release artifacts may trigger Windows SmartScreen warnings.
+- External artwork fetching is opt-in and off by default.
 
-## Known Bugs
+## Troubleshooting
 
-If you find any bugs, please report them in the [Issues](https://github.com/greendoescode/vlc-rpc/issues) or on [Discord](https://discord.gg/CHegxjdFCD).
-
-## Nightly Builds
-
-Nightly builds are posted as "Pre-releases" after every commit. These nightly builds may add features but with minimal implementations. Using these builds can help us diagnose issues while giving you early access to new features. [Click here](https://github.com/greendoescode/vlc-rpc/releases/tag/nightly) to get the latest nightly builds.
+- **VLC status check**: `.\runtime\node.exe scripts\setup-vlc-http.js --status`
+- **Port conflict check**: `.\runtime\node.exe scripts\setup-vlc-http.js --check-port`
+- **Detect VLC path**: `.\runtime\node.exe scripts\setup-vlc-http.js --detect-vlc`
+- **Duplicate instance**: If `src\app.js` prints `Another vlc-rpc instance is already running`, a background process is already holding `.vlc-rpc.lock`.
 
 ## Development
 
-This repository uses "conventional commits" from this commit forward. [Here's a rundown](https://dev.to/jordharr/an-introduction-to-conventional-commits-bd4) on what they are and how to use them properly.
+- Run all tests: `node --test` (requires Node.js 24.x for development; end users use the bundled runtime).
+- Check syntax: `node --check <file>` and `bash -n start.sh`.
+- Build release artifacts: `scripts\build-release.ps1`.
 
-If you'd like to help out, you can clean up the code and help set up automatic testing of builds.
+## License & Upstream Credits
 
-## License
+Licensed under the [MIT License](./LICENSE).
+Copyright (c) 2022 Green Discord, DylHack, PigPog.
 
-This project is licensed under the MIT License. See the [LICENSE](./LICENSE) file for details.
-
-## Contact
-
-For any questions or support, join our [Discord community](https://discord.gg/CHegxjdFCD).
+This project builds on:
+- [greendoescode/vlc-rpc](https://github.com/greendoescode/vlc-rpc)
+- [PigPog's VLC Discord RPC](https://github.com/Pigpog/vlc-discord-rpc)
+- Bundled Windows releases include the Node.js runtime under its respective license (`THIRD_PARTY_NOTICES.txt`).

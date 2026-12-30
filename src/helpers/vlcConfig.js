@@ -1,5 +1,6 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
+const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 
@@ -11,6 +12,73 @@ function isLoopbackHost(host) {
 
 function generateHttpPassword() {
   return crypto.randomBytes(24).toString("base64url");
+}
+
+function detectVlcExecutable({
+  platform = process.platform,
+  env = process.env,
+  existsSync = fs.existsSync,
+} = {}) {
+  let candidates = [];
+  if (platform === "win32") {
+    candidates = [
+      env.ProgramFiles && path.join(env.ProgramFiles, "VideoLAN", "VLC", "vlc.exe"),
+      env["ProgramFiles(x86)"] && path.join(env["ProgramFiles(x86)"], "VideoLAN", "VLC", "vlc.exe"),
+      env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, "Programs", "VideoLAN", "VLC", "vlc.exe"),
+      "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe",
+      "C:\\Program Files (x86)\\VideoLAN\\VLC\\vlc.exe",
+    ];
+  } else if (platform === "darwin") {
+    candidates = ["/Applications/VLC.app/Contents/MacOS/VLC"];
+  } else {
+    candidates = [
+      "/usr/bin/vlc",
+      "/var/lib/flatpak/app/org.videolan.VLC/x86_64/stable/active/export/bin/org.videolan.VLC",
+    ];
+  }
+  return candidates.find((p) => p && existsSync(p)) || null;
+}
+
+function checkPortAvailable(host, port) {
+  return new Promise((resolve) => {
+    if (!isLoopbackHost(host)) {
+      resolve({ available: false, reason: "non-loopback-host" });
+      return;
+    }
+    const numericPort = Number(port);
+    if (!Number.isInteger(numericPort) || numericPort < 1 || numericPort > 65535) {
+      resolve({ available: false, reason: "invalid-port" });
+      return;
+    }
+    const server = net.createServer();
+    server.unref();
+    server.once("error", (error) => {
+      resolve({
+        available: false,
+        reason: error && error.code === "EADDRINUSE" ? "in-use" : "bind-error",
+      });
+    });
+    server.listen({ host, port: numericPort, exclusive: true }, () => {
+      server.close(() => resolve({ available: true, reason: null }));
+    });
+  });
+}
+
+function readIniKey(content, key) {
+  const lines = content.length ? content.split(/\r?\n/) : [];
+  const activePattern = new RegExp(`^\\s*${key}\\s*=(.*)$`);
+  for (const line of lines) {
+    const match = activePattern.exec(line);
+    if (match) return { found: true, value: match[1] };
+  }
+  return { found: false, value: null };
+}
+
+function removeIniKey(content, key) {
+  const eol = content.includes("\r\n") ? "\r\n" : "\n";
+  const lines = content.length ? content.split(/\r?\n/) : [];
+  const activePattern = new RegExp(`^\\s*${key}\\s*=`);
+  return lines.filter((line) => !activePattern.test(line)).join(eol);
 }
 
 function defaultVlcRcPath(platform = process.platform, env = process.env, homedir = os.homedir()) {
@@ -78,9 +146,19 @@ function patchVlcRc(content, {
   return updated;
 }
 
+const MANAGED_KEYS = [
+  { key: "extraintf", section: "core" },
+  { key: "http-host", section: "http" },
+  { key: "http-port", section: "http" },
+  { key: "http-password", section: "http" },
+  { key: "one-instance", section: "core" },
+  { key: "one-instance-when-started-from-file", section: "core" },
+];
+
 function applyVlcRcPatch({
   vlcrcPath,
   backupPath,
+  manifestPath,
   host = "127.0.0.1",
   port = 8080,
   password,
@@ -94,12 +172,63 @@ function applyVlcRcPatch({
     ? (backupPath || `${vlcrcPath}.vlc-rpc-backup-${Date.now()}`)
     : null;
 
+  const keys = singleInstance ? MANAGED_KEYS : MANAGED_KEYS.slice(0, 4);
+  const manifest = {
+    version: 1,
+    appliedAt: new Date().toISOString(),
+    vlcrcPath,
+    backupPath: targetBackup,
+    entries: keys.map(({ key, section }) => ({
+      key,
+      section,
+      previous: readIniKey(original, key),
+      appliedValue: readIniKey(updated, key).value,
+    })),
+  };
+
   fs.mkdirSync(path.dirname(vlcrcPath), { recursive: true });
   if (targetBackup) {
     fs.writeFileSync(targetBackup, original, { mode: 0o600 });
   }
   fs.writeFileSync(vlcrcPath, updated, { mode: 0o600 });
-  return { vlcrcPath, backupPath: targetBackup, existed };
+  if (manifestPath) {
+    fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", { mode: 0o600 });
+  }
+  return { vlcrcPath, backupPath: targetBackup, manifestPath: manifestPath || null, existed };
+}
+
+function restoreVlcRcSettings({ vlcrcPath, manifestPath }) {
+  if (!vlcrcPath || !manifestPath) {
+    throw new TypeError("restoreVlcRcSettings requires vlcrcPath and manifestPath");
+  }
+  if (!fs.existsSync(vlcrcPath) || !fs.existsSync(manifestPath)) {
+    return { restoredKeys: [], skippedKeys: [], missing: true };
+  }
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  let content = fs.readFileSync(vlcrcPath, "utf8");
+  const restoredKeys = [];
+  const skippedKeys = [];
+
+  for (const entry of Array.isArray(manifest.entries) ? manifest.entries : []) {
+    const current = readIniKey(content, entry.key);
+    // Only touch keys whose value still matches what vlc-rpc wrote.
+    if (!current.found || current.value !== entry.appliedValue) {
+      skippedKeys.push(entry.key);
+      continue;
+    }
+    if (entry.previous && entry.previous.found) {
+      content = setIniKey(content, entry.key, entry.previous.value, entry.section || "core");
+    } else {
+      content = removeIniKey(content, entry.key);
+    }
+    restoredKeys.push(entry.key);
+  }
+
+  if (restoredKeys.length > 0) {
+    fs.writeFileSync(vlcrcPath, content, { mode: 0o600 });
+  }
+  return { restoredKeys, skippedKeys, missing: false };
 }
 
 function rollbackVlcRc({ vlcrcPath, backupPath }) {
@@ -113,9 +242,14 @@ module.exports = {
   LOOPBACK_HOSTS,
   isLoopbackHost,
   generateHttpPassword,
+  detectVlcExecutable,
+  checkPortAvailable,
   defaultVlcRcPath,
+  readIniKey,
   setIniKey,
+  removeIniKey,
   patchVlcRc,
   applyVlcRcPatch,
+  restoreVlcRcSettings,
   rollbackVlcRc,
 };

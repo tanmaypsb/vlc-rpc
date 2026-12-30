@@ -1,9 +1,30 @@
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { generateHttpPassword } = require('./vlcConfig.js');
 
-module.exports.getConfigPath = (configName) => path.join(__dirname, '..', '..', 'config', configName);
+function getConfigDir() {
+  if (process.env.VLC_RPC_CONFIG_DIR) {
+    return process.env.VLC_RPC_CONFIG_DIR;
+  }
+  const appRoot = path.join(__dirname, '..', '..');
+  const localDir = path.join(appRoot, 'config');
+  // Preserve existing local config deployments and explicit portable builds.
+  if (fs.existsSync(path.join(localDir, 'config.js')) || fs.existsSync(path.join(appRoot, 'portable.flag'))) {
+    return localDir;
+  }
+  if (process.platform === 'win32' && process.env.APPDATA) {
+    return path.join(process.env.APPDATA, 'vlc-rpc');
+  }
+  if (process.platform === 'darwin') {
+    return path.join(os.homedir(), 'Library', 'Application Support', 'vlc-rpc');
+  }
+  return localDir;
+}
+
+module.exports.getConfigDir = getConfigDir;
+module.exports.getConfigPath = (configName) => path.join(module.exports.getConfigDir(), configName);
 
 module.exports.getOrInit = (configName) => {
   const configPath = module.exports.getConfigPath(configName);

@@ -3,19 +3,31 @@ const path = require("node:path");
 const configLoader = require("../src/helpers/configLoader.js");
 const {
   defaultVlcRcPath,
+  detectVlcExecutable,
+  checkPortAvailable,
   isLoopbackHost,
   generateHttpPassword,
   applyVlcRcPatch,
+  restoreVlcRcSettings,
   rollbackVlcRc,
 } = require("../src/helpers/vlcConfig.js");
 
 function parseArgs(argv) {
-  const args = { mode: "dry-run", vlcrcPath: defaultVlcRcPath(), backupPath: null };
+  const args = {
+    mode: "dry-run",
+    vlcrcPath: defaultVlcRcPath(),
+    backupPath: null,
+    manifestPath: path.join(configLoader.getConfigDir(), "vlc-patch-manifest.json"),
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--apply") args.mode = "apply";
     else if (arg === "--status") args.mode = "status";
     else if (arg === "--dry-run") args.mode = "dry-run";
+    else if (arg === "--restore") args.mode = "restore";
+    else if (arg === "--detect-vlc") args.mode = "detect-vlc";
+    else if (arg === "--check-port") args.mode = "check-port";
+    else if (arg === "--manifest" && argv[i + 1]) args.manifestPath = argv[++i];
     else if (arg === "--rollback" && argv[i + 1]) {
       args.mode = "rollback";
       args.backupPath = argv[++i];
@@ -26,16 +38,35 @@ function parseArgs(argv) {
   return args;
 }
 
-function main() {
+async function main() {
   const args = parseArgs(process.argv.slice(2));
+  if (args.mode === "detect-vlc") {
+    const vlcPath = detectVlcExecutable();
+    console.log(JSON.stringify({ found: Boolean(vlcPath), vlcPath }, null, 2));
+    return;
+  }
+
   const config = configLoader.getOrInit("config.js");
   if (!isLoopbackHost(config.vlc.address)) {
     throw new Error("Refusing non-loopback VLC HTTP address in config/config.js");
   }
 
+  if (args.mode === "check-port") {
+    const result = await checkPortAvailable(config.vlc.address, Number(config.vlc.port));
+    console.log(JSON.stringify({ host: config.vlc.address, port: Number(config.vlc.port), ...result }, null, 2));
+    if (!result.available) process.exitCode = 2;
+    return;
+  }
+
   if (args.mode === "rollback") {
     const result = rollbackVlcRc({ vlcrcPath: args.vlcrcPath, backupPath: args.backupPath });
     console.log(`Restored ${result.vlcrcPath} from backup ${result.backupPath}`);
+    return;
+  }
+
+  if (args.mode === "restore") {
+    const result = restoreVlcRcSettings({ vlcrcPath: args.vlcrcPath, manifestPath: args.manifestPath });
+    console.log(JSON.stringify(result, null, 2));
     return;
   }
 
@@ -78,8 +109,14 @@ function main() {
     return;
   }
 
+  const portStatus = await checkPortAvailable(config.vlc.address, Number(config.vlc.port));
+  if (!portStatus.available) {
+    throw new Error(`Port ${config.vlc.address}:${config.vlc.port} is not available (${portStatus.reason})`);
+  }
+
   const result = applyVlcRcPatch({
     vlcrcPath: args.vlcrcPath,
+    manifestPath: args.manifestPath,
     host: config.vlc.address,
     port: Number(config.vlc.port),
     password,
@@ -90,8 +127,14 @@ function main() {
     console.log(`Backup saved to ${result.backupPath}`);
     console.log(`Rollback: node scripts/setup-vlc-http.js --rollback "${result.backupPath}"`);
   }
+  if (result.manifestPath) {
+    console.log(`Selective restore: node scripts/setup-vlc-http.js --restore --manifest "${result.manifestPath}"`);
+  }
 }
 
 if (require.main === module) {
-  main();
+  void main().catch((err) => {
+    console.error(err.message);
+    process.exit(1);
+  });
 }
