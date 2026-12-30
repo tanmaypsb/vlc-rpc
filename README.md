@@ -1,6 +1,6 @@
 # VLC RPC
 
-[**VLC RPC**](https://github.com/tanmaypsb/vlc-rpc) by **XAIDEN** is an unofficial Discord Rich Presence integration for VLC Media Player. It is independent of VideoLAN and Discord.
+[**VLC RPC**](https://github.com/tanmaypsb/vlc-rpc) by **xaiden aka Tanmay* is an unofficial Discord Rich Presence integration for VLC Media Player. It is independent of VideoLAN and Discord.
 
 Open media in VLC as usual. VLC RPC reads playback state from VLC over loopback HTTP and publishes the title, artwork and progress to Discord Desktop. It clears the activity when playback stops.
 
