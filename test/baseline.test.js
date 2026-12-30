@@ -43,7 +43,9 @@ test("offline artwork mode short-circuits all providers", async () => {
 });
 
 test("launcher retains executable permission and package entry is valid", () => {
-  assert.ok(fs.statSync(path.join(root, "start.sh")).mode & 0o111);
+  if (process.platform !== "win32") {
+    assert.ok(fs.statSync(path.join(root, "start.sh")).mode & 0o111);
+  }
   const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   assert.equal(manifest.main, "src/app.js");
   assert.equal(manifest.scripts.test, "node --test");
