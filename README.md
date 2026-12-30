@@ -97,7 +97,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manage-startup.ps1 -
 
 Discord receives the activity title, state, playback times, artwork keys and configured hover text. These can reveal what you watch or listen to. Check Discord activity sharing before use. Offline artwork disables external metadata lookups by default. Enabling online artwork can send media metadata to providers and add external links to the activity.
 
-The RPC reads VLC status over local HTTP and uses Discord Desktop IPC. The generated 24-byte password is stored as plaintext in the RPC configuration and VLC settings. Backups and the restore manifest can contain credentials. Keep these files private and use a user-only directory for portable mode. Windows access follows the folder's permissions. Avoid syncing or sharing your configuration. The application does not pass the password on the VLC command line.
+The RPC reads VLC status over local HTTP and uses Discord Desktop IPC. The generated 24-byte password is stored as plaintext in the RPC configuration and VLC settings. A backup made after setup can contain the password. The restore manifest records the applied value and can also contain the previous password. Treat all of these files as private and avoid syncing or sharing them. The application does not pass the password on the VLC command line.
+
+On Windows, new files inherit the parent directory's access rules. Node's file mode does not enforce a private Windows ACL. Use a user-only directory for portable mode and check **Properties → Security** before storing credentials in a custom location. Keep backups private after uninstall.
 
 Media fields are cleaned before publication. Diagnostics use short messages and omit raw playback records. Treat custom metadata and configuration as sensitive. The config files are JavaScript and should come from a trusted source.
 
@@ -112,10 +114,14 @@ VLC HTTP (127.0.0.1:8080)
   → Discord Desktop (\\?\pipe\discord-ipc-N)
 ```
 
+## Discord activity selection
+
+An IPC acknowledgement confirms that Discord accepted an activity update or clear. Discord controls the activity shown on each surface according to its client behavior and sharing settings. Multiple RPC apps, including Arch Linux WSL Rich Presence, can publish independently. Stopping VLC clears its own activity and does not request a switch to WSL. The WSL application can continue running. See [Discord activity sharing](https://support.discord.com/hc/en-us/articles/7931156448919-Activity-Sharing-on-Discord-FAQ).
+
 ## Limitations
 
 - Single-instance policy: one loopback HTTP endpoint monitors one VLC instance (`one-instance=1` is enabled by setup so File Explorer launches reuse the monitored instance).
-- Multiple RPC apps, including Arch Linux WSL Rich Presence, can publish independently. Discord chooses what appears on each surface. An IPC acknowledgement confirms acceptance only. Stopping VLC clears its own activity and does not request a switch to WSL. The WSL application can continue running.
+- Reconnection can take several attempts. The publisher keeps the latest desired activity during the outage.
 - Unsigned release artifacts may trigger Windows SmartScreen warnings.
 - External artwork fetching is opt-in and off by default.
 

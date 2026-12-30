@@ -13,8 +13,18 @@ Unsigned local build with Node.js 24.24.0 LTS and 32 production dependencies. Th
 
 The 52-test suite passed on Linux and native Windows. Isolated installation, upgrade and uninstall exercised a path containing spaces, a running instance, startup shortcut execution and selective VLC restoration. A real Discord Desktop test with synthetic VLC audio received two set and two clear acknowledgements, including republication after a forced IPC disconnect. Both the WSL and existing VLC RPC processes ran during playback.
 
-The IPC test did not establish which activity Discord displayed. A full Discord restart and a Windows sign-in remain unverified. See the [README](README.md) for privacy and troubleshooting details.
+### Full Discord Desktop restart
+
+The portable candidate played two synthetic tracks in an isolated VLC profile. All Discord processes and IPC pipes were absent during the track change. After relaunch, the first connection attempt timed out and the next reached READY. Discord acknowledged the current track about 98 seconds after disconnect. Its title, activity type and playback timestamps matched VLC. Stopping playback returned a null acknowledgement while the VLC HTTP endpoint was still available. The three acknowledgements covered the initial track, current track and clear.
+
+Both existing RPC processes retained their process IDs and start times. The supervised WSL helper continued its 15-second heartbeat pattern after recovery. The existing VLC deployment authenticated 15 polls against a temporary loopback fixture and showed write and read activity at both playback transitions. These observations confirm process continuity and activity, with direct IPC acknowledgement evidence from the portable candidate.
+
+### Visibility and credential protection
+
+Discord accepted the IPC updates. The desktop accessibility check did not establish which activity appeared during playback or after stop. A Windows sign-in also remains unverified. The [README](README.md) explains activity selection.
+
+The inspected Windows files inherited permissions for the current user, SYSTEM and Administrators. A controlled reapplication confirmed that the backup and restore manifest can contain plaintext credentials. The configured directory's access rules determine who can read them.
 
 ## Before publication
 
-Confirm the fork name, repository references, screenshots, publisher metadata and Discord application ownership. The candidate retains the inherited application ID and artwork keys. The installer and ZIP are unsigned.
+Confirm the fork name, repository references, screenshots and publisher metadata. The candidate retains the inherited application ID and artwork keys pending a new owner-controlled Discord application. The installer and ZIP are unsigned.

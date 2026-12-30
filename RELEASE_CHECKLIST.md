@@ -5,7 +5,9 @@
 - [x] Per-user installation, upgrade and uninstall in isolation. Config preservation, backup, selective restoration, duplicate prevention and startup shortcut launch.
 - [x] Production dependency audit and Node 24 LTS update. Verify runtime against the [Node checksums](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt).
 - [x] Live Discord IPC set, reconnect, republish and clear while WSL RPC runs.
-- [ ] Confirm full Discord Desktop restart, activity selection in the UI and Windows sign-in separately.
-- [ ] Approve fork branding and decide whether to retain the inherited Discord application and artwork.
+- [x] Full Discord Desktop restart with an offline track change, publication of the current track and a clear on playback stop.
+- [x] Review Windows credential inheritance and verify that a backup made after setup and the restore manifest can contain the VLC password.
+- [ ] Confirm visible activity selection in Discord and Windows sign-in separately.
+- [ ] Approve fork branding and supply the new Discord application ID and artwork keys.
 - [ ] Verify final artifact checksums and licenses after any branding changes.
 - [ ] Obtain separate publication authorization.
