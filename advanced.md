@@ -1,36 +1,7 @@
-# Advanced Configuration Options
+# Advanced configuration
 
-## Detached Mode (Best Experience)
+Detached mode is the default. It polls VLC while the RPC runs independently. See [installation and rollback](README.md) for the setup commands and config locations.
 
-Out of the box, starting vlc-rpc will open VLC, and closing VLC will close vlc-rpc.
-This is the "attached" mode, and it is the default because "it just works" in most cases.
+To launch VLC from the RPC, set `rpc.detached` to `false` and optionally set `vlcPath` to the executable. Configure VLC HTTP first so VLC reads its password from `vlcrc`. Closing the launched VLC process exits the RPC.
 
-Detached mode will not open VLC for you, and closing VLC won't close vlc-rpc.
-It requires a bit of tweaking, but once it is configured, it allows you to open and close VLC as
-you normally would and still show a rich presence.
-
-### Instructions
-
-These instructions apply to all platforms.
-
- 1. Open VLC Media Player
-
- 2. In the Tools drop-down menu, select Preferences to open the Preferences window.
-
- 3. To the bottom left corner of the Preferences window, you'll see a box labeled "Show settings". Choose
-"All" to reveal the advanced preferences.
-
- 4. Type "Lua" into the search bar that appears in the top left, and click "Main interfaces" from the results.
-
- 5. Enable the HTTP interface by checking the "Web" checkbox.
-
- 6. Under "Main interfaces" in the left pane, click "Lua".
-
- 7. Enter a fresh new password into the Password field under Lua HTTP.
-
- 8. Click the Save button at the bottom of the window.
-
- 9. Open the config/config.js file in a text editor
-
- 10. Put the password you made earlier between the single-quotes of the `password: '',` line, and change `detached: false`
-to `detached: true` to enable detached mode.
+Use a loopback address and the same port and password in both configurations. Keep the default offline artwork setting for local-only metadata processing. Discord still receives the activity you publish.

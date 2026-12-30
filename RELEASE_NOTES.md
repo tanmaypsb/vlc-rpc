@@ -1,23 +1,20 @@
-# Release Notes — v1.3.1 (P9 Release Candidate, Unsigned)
+# VLC-RPC 1.3.1 · Windows x64 release candidate
 
-> **Status**: Local release preparation candidate. Binaries are **unsigned** and have not been published to GitHub.
+Unsigned local build with Node.js 24.24.0 LTS and 32 production dependencies. The portable ZIP and per-user installer include the upstream MIT license and third-party notices. Verify downloads using `SHA256SUMS.txt`.
 
-## Highlights
+## Changes
 
-- **Dependency-free Discord IPC**: Replaced `discord-rpc` and `register-scheme` with a custom framed Node.js IPC transport supporting fragmentation, coalescing, UTF-8 safety, nonce-correlated acknowledgements, ping/pong, generation isolation, and bounded exponential reconnect backoff (`1s`–`30s`).
-- **Acknowledged Activity Publisher**: Tracks `desired`, `inFlight`, and `acknowledged` activity separately, prevents stale acknowledgements and duplicate-state backoff bypasses, retains latest state while disconnected, republishes on reconnect, and clears presence explicitly (`null` → verified `null` response from Discord Desktop).
-- **Normal File Explorer VLC Launches**: Detached background mode is now default, with one-time consent-based loopback HTTP configuration (`127.0.0.1:8080`), unique auto-generated private credentials, timestamped `vlcrc` backups, selective restore on uninstall, port-conflict detection, and single-instance locking.
-- **Clean Video Titles & Privacy**: Video presence prefers cleaned local filenames over promotional embedded titles, strips paths/URL queries/release tags while preserving movie names and years (e.g., `The Witch (2015)`), parses common TV episode patterns, keeps offline artwork enabled by default, and eliminates repetitive formatter logs.
-- **Windows Packaging**: Added standalone portable ZIP build script (`scripts/build-release.ps1`) bundling Node.js v24.15.0 x64 and production dependencies, plus Inno Setup 6 installer script (`packaging/vlc-rpc.iss`) and `THIRD_PARTY_NOTICES.txt`.
+- Launch silently without a system Node.js installation. Portable configuration stays beside the app. Installed configuration lives under `%APPDATA%\vlc-rpc`.
+- Opt into VLC setup and startup independently. Setup checks the loopback port, backs up existing VLC settings and preserves the original restore history across repeated setup. Uninstall preserves later edits and removes only the startup shortcut owned by this installation.
+- Clean media fields, hide raw Discord errors in diagnostics and keep the VLC password out of process arguments.
+- Retain the latest activity during IPC interruptions and republish after Discord signals readiness. Stopping playback clears VLC's activity.
 
-## Verification Summary
+## Verification
 
-- Linux Node.js v24.15.0 and native Windows Node.js v24.15.0 regression suites pass.
-- Live native Windows E2E verified normal `vlc.exe` launches (zero HTTP flags) and 8/8 real Discord Desktop IPC acknowledgements including explicit `null` clear responses.
-- User visually confirmed Discord Rich Presence displays `The Witch (2015)` with VLC artwork, video category, elapsed/duration timestamps, and playback progress.
+The 52-test suite passed on Linux and native Windows. Isolated installation, upgrade and uninstall exercised a path containing spaces, a running instance, startup shortcut execution and selective VLC restoration. A real Discord Desktop test with synthetic VLC audio received two set and two clear acknowledgements, including republication after a forced IPC disconnect. Both the WSL and existing VLC RPC processes ran during playback.
 
-## Remaining Items Before Public Release
+The IPC test did not establish which activity Discord displayed. A full Discord restart and a Windows sign-in remain unverified. See the [README](README.md) for privacy and troubleshooting details.
 
-- Approve final fork branding (project name, package metadata, repository URLs, and optional new Discord Developer Portal application ID).
-- Optionally install Inno Setup 6 (`ISCC.exe`) to compile the `.exe` installer alongside the portable ZIP.
-- Code signing is intentionally not configured (no paid certificate); clearly document unsigned status for users.
+## Before publication
+
+Confirm the fork name, repository references, screenshots, publisher metadata and Discord application ownership. The candidate retains the inherited application ID and artwork keys. The installer and ZIP are unsigned.

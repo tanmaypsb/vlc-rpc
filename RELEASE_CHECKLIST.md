@@ -1,14 +1,11 @@
-# Release Checklist
+# Release checklist
 
-- [x] P0–P8 accepted (Linux & Windows unit/integration suites green; live Discord IPC and visible UI confirmed).
-- [x] Removed `discord-rpc` and `register-scheme` dependencies; `npm audit` clean.
-- [x] Detached loopback-only background architecture with single-instance lock.
-- [x] Video filename cleanup, TV episode parsing, and privacy sanitization verified.
-- [x] Portable ZIP builder (`scripts/build-release.ps1`) with bundled Node.js x64 runtime, production deps, and `THIRD_PARTY_NOTICES.txt`.
-- [x] Inno Setup 6 per-user installer script (`packaging/vlc-rpc.iss`) prepared.
-- [x] Selective `vlcrc` restore on uninstall (preserves subsequent user edits) and port-conflict detection.
-- [x] README, release notes, and upstream MIT attribution updated.
-- [x] SHA-256 checksums generated in `dist/SHA256SUMS.txt`.
-- [ ] P9C branding approval (name, repo URLs, Discord App ID, assets) — awaiting user decision.
-- [ ] Optional: compile `dist/vlc-rpc-1.3.1-win-x64-setup.exe` with Inno Setup 6 (`ISCC.exe`) if desired.
-- [ ] Push tags/commits and publish GitHub release (explicitly deferred until approved).
+- [x] P8 accepted at `1e057c7`. P9 handover at `05daa52`.
+- [x] Linux and native Windows regression suites, portable execution without system Node, paths containing spaces.
+- [x] Per-user installation, upgrade and uninstall in isolation. Config preservation, backup, selective restoration, duplicate prevention and startup shortcut launch.
+- [x] Production dependency audit and Node 24 LTS update. Verify runtime against the [Node checksums](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt).
+- [x] Live Discord IPC set, reconnect, republish and clear while WSL RPC runs.
+- [ ] Confirm full Discord Desktop restart, activity selection in the UI and Windows sign-in separately.
+- [ ] Approve fork branding and decide whether to retain the inherited Discord application and artwork.
+- [ ] Verify final artifact checksums and licenses after any branding changes.
+- [ ] Obtain separate publication authorization.
