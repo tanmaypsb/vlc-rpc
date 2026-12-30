@@ -1,8 +1,8 @@
-# VLC-RPC
+# VLC RPC
 
-Discord Rich Presence for VLC media player. This fork of [greendoescode/vlc-rpc](https://github.com/greendoescode/vlc-rpc) (originally forked from [PigPog's VLC Discord RPC](https://github.com/Pigpog/vlc-discord-rpc)) replaces the legacy `discord-rpc` dependency with a dependency-free Node.js IPC transport, adds acknowledged single-flight publishing, runs silently in the background with normal VLC File Explorer launches, and cleans video filenames while enforcing offline privacy defaults.
+[**VLC RPC**](https://github.com/tanmaypsb/vlc-rpc) by **XAIDEN** is an unofficial Discord Rich Presence integration for VLC Media Player. It is independent of VideoLAN and Discord.
 
-![Example](./example.png)
+Open media in VLC as usual. VLC RPC reads playback state from VLC over loopback HTTP and publishes the title, artwork and progress to Discord Desktop. It clears the activity when playback stops.
 
 ## Features
 
@@ -31,7 +31,7 @@ Check the downloaded file against the corresponding line in `SHA256SUMS.txt` usi
 
 ### Option 1: Portable ZIP (no installer required)
 
-1. Extract `vlc-rpc-1.3.1-win-x64-portable.zip` to a folder of your choice (spaces in paths are supported).
+1. Extract `vlc-rpc-2.0.0-win-x64-portable.zip` to a folder of your choice (spaces in paths are supported).
 2. Open PowerShell in the extracted folder. Preview setup, then apply it only if you want to enable HTTP and single-instance mode. The first command creates the RPC config if missing. Applying backs up an existing `%APPDATA%\vlc\vlcrc`.
    ```powershell
    .\runtime\node.exe scripts\setup-vlc-http.js --dry-run
@@ -45,14 +45,14 @@ Check the downloaded file against the corresponding line in `SHA256SUMS.txt` usi
 
 ### Option 2: Inno Setup Installer
 
-Run `vlc-rpc-1.3.1-win-x64-setup.exe` as your normal Windows user. The default location is `%LOCALAPPDATA%\Programs\vlc-rpc`. Select VLC setup to enable loopback HTTP and single-instance mode. Select startup to launch silently at sign-in. Both options start unchecked on a fresh installation. The installer remembers task choices on upgrades.
+Run `vlc-rpc-2.0.0-win-x64-setup.exe` as your normal Windows user. The default location is `%LOCALAPPDATA%\Programs\vlc-rpc`. Select VLC setup to enable loopback HTTP and single-instance mode. Select startup to launch silently at sign-in. Both options start unchecked on a fresh installation. The installer remembers task choices on upgrades.
 
 Launch from the Start menu or select the final launch option. To upgrade, run the newer installer in the same directory. Setup stops its own background instance and retains `%APPDATA%\vlc-rpc`. Use Windows **Settings → Apps → Installed apps** to uninstall. Close VLC first so it can save its settings before restoration. The uninstaller removes its own shortcut and restores managed settings that still match the applied values. User configuration and backups remain available.
 
 ### Option 3: From Source (Development)
 
 ```bash
-git clone <your-fork-url>
+git clone https://github.com/tanmaypsb/vlc-rpc.git
 cd vlc-rpc
 npm ci
 npm test
@@ -67,7 +67,14 @@ node src/app.js
 - **Portable mode** (contains `portable.flag`) or existing local `config/config.js`: `<app-dir>\config\config.js`
 - **Custom override**: set environment variable `VLC_RPC_CONFIG_DIR`.
 
-Key defaults:
+### Discord application and upgrades
+
+VLC RPC uses the **VLC Media Player** Discord application with ID `1587782780748832932`. On load, version 2.0.0 maps the inherited default ID to this application in memory. It preserves the original JavaScript file, including credentials, comments and custom IDs. Existing settings take effect on the next launch.
+
+The standard artwork is `vlc`, including for YouTube and other network playback. Supported playback icons are `playing`, `paused` and `stopped`. Unknown states omit the small image. Normal playback stop clears presence. Legacy icon variants fall back to the VLC artwork. Optional online providers can supply external artwork URLs.
+
+### Key defaults
+
 - `rpc.detached: true` — monitors VLC launched normally by you.
 - `rpc.offlineArtwork: true` — disables external artwork/metadata requests.
 - `rpc.showStopped: false` — clears Discord presence when playback stops.
@@ -86,7 +93,7 @@ Stop the running copy and close VLC first. Use selective restore for normal remo
 # Disable startup shortcut
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\manage-startup.ps1 -Action Disable
 
-# Selectively restore only VLC settings still matching what vlc-rpc wrote
+# Selectively restore only VLC settings still matching what VLC RPC wrote
 .\runtime\node.exe scripts\setup-vlc-http.js --restore
 
 # Or full rollback from timestamped backup
@@ -123,6 +130,7 @@ An IPC acknowledgement confirms that Discord accepted an activity update or clea
 - Single-instance policy: one loopback HTTP endpoint monitors one VLC instance (`one-instance=1` is enabled by setup so File Explorer launches reuse the monitored instance).
 - Reconnection can take several attempts. The publisher keeps the latest desired activity during the outage.
 - Unsigned release artifacts may trigger Windows SmartScreen warnings.
+- The startup shortcut was tested directly. Automatic launch at Windows sign-in remains unverified.
 - External artwork fetching is opt-in and off by default.
 
 ## Troubleshooting
@@ -130,12 +138,12 @@ An IPC acknowledgement confirms that Discord accepted an activity update or clea
 - **VLC status check**: `.\runtime\node.exe scripts\setup-vlc-http.js --status`
 - **Port conflict check**: `.\runtime\node.exe scripts\setup-vlc-http.js --check-port`
 - **Detect VLC path**: `.\runtime\node.exe scripts\setup-vlc-http.js --detect-vlc`
-- **Duplicate instance**: If `src\app.js` prints `Another vlc-rpc instance is already running`, a background process is already holding `.vlc-rpc.lock`.
+- **Duplicate instance**: If `src\app.js` prints `Another VLC RPC instance is already running`, a background process is already holding `.vlc-rpc.lock`.
 
 - **No presence** — Check Discord Desktop, activity sharing and the VLC status flags. A password mismatch requires matching the RPC configuration to VLC or explicitly reapplying setup with VLC closed.
 - **Port in use** — Close VLC and retry the port check. If still busy, choose an unused port in the RPC configuration and reapply. Setup refuses a busy port before changing VLC.
 - **Startup conflict** — A shortcut owned by another deployment is protected. Disable it from that deployment before enabling startup here.
-- **Missing artwork** — The default Discord application ID is `1032293686098272316`. A replacement application needs its own assets, including `vlc`, `playing`, `paused` and `youtube` where applicable.
+- **Missing artwork** — If you use a custom Discord application ID, upload the four named assets to that application and allow time for Discord to propagate them.
 
 ## Development
 
@@ -152,7 +160,8 @@ An IPC acknowledgement confirms that Discord accepted an activity update or clea
 Licensed under the [MIT License](./LICENSE).
 Copyright (c) 2022 Green Discord, DylHack, PigPog.
 
-This project builds on:
+Upstream projects and contributors
 - [greendoescode/vlc-rpc](https://github.com/greendoescode/vlc-rpc)
 - [PigPog's VLC Discord RPC](https://github.com/Pigpog/vlc-discord-rpc)
-- Bundled Windows releases include Node.js and production dependency licenses in `THIRD_PARTY_NOTICES.txt`. The installer uses Inno Setup by Jordan Russell and Martijn Laan.
+
+Bundled Windows releases include Node.js and production dependency licenses in `THIRD_PARTY_NOTICES.txt`. The installer uses Inno Setup by Jordan Russell and Martijn Laan.

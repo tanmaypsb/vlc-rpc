@@ -8,6 +8,6 @@
 - [x] Full Discord Desktop restart with an offline track change, publication of the current track and a clear on playback stop.
 - [x] Review Windows credential inheritance and verify that a backup made after setup and the restore manifest can contain the VLC password.
 - [ ] Confirm visible activity selection in Discord and Windows sign-in separately.
-- [ ] Approve fork branding and supply the new Discord application ID and artwork keys.
-- [ ] Verify final artifact checksums and licenses after any branding changes.
+- [x] Apply the approved VLC RPC 2.0.0 branding and verify the new application ID and four assets using native Discord IPC.
+- [ ] Verify final 2.0.0 artifact checksums, privacy and licenses.
 - [ ] Obtain separate publication authorization.
