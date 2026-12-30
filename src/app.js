@@ -4,11 +4,13 @@
  */
 const { spawn } = require('child_process');
 const fs = require('fs');
-const os = require('os')
-const config = require('./helpers/configLoader.js').getOrInit('config.js');
+const os = require('os');
+const path = require('path');
+const configLoader = require('./helpers/configLoader.js');
+const { acquireInstanceLock } = require('./helpers/instanceLock.js');
+const { generateHttpPassword, isLoopbackHost } = require('./helpers/vlcConfig.js');
 const log = require('./helpers/lager.js');
-const crypto = require('crypto');
-require('./rpc/client.js');
+const { createRpcRuntime } = require('./rpc/client.js');
 
 const platformDefaults = {
 	win32: 'C:/Program Files/VideoLAN/VLC/vlc.exe',
@@ -22,16 +24,47 @@ const platformDefaults = {
 	darwin: '/Applications/VLC.app/Contents/MacOS/VLC',
 };
 
-// Generates a random password
-function randomPass() {
-	return crypto.randomBytes(32);
+// Initialize config and password BEFORE creating the VLC client or starting RPC.
+const config = configLoader.getOrInit('config.js');
+if (!config.vlc.password || config.vlc.password === 'passwordgoeshere') {
+	config.vlc.password = generateHttpPassword();
+}
+if (!isLoopbackHost(config.vlc.address)) {
+	log('Refusing non-loopback VLC HTTP address');
+	process.exit(1);
 }
 
-// Use a random password if none is supplied
-if (config.vlc.password === "") config.vlc.password = randomPass();
+const lockPath = path.join(__dirname, '..', 'config', '.vlc-rpc.lock');
+const lock = acquireInstanceLock({ lockPath });
+if (!lock.acquired) {
+	log('Another vlc-rpc instance is already running');
+	process.exit(0);
+}
+
+const detached = config.rpc.detached !== false || process.argv.includes('detached');
+const runtime = createRpcRuntime({
+	config,
+	logger: log,
+	onShutdown: () => lock.release(),
+});
+
+let exiting = false;
+function handleShutdown() {
+	if (exiting) return;
+	exiting = true;
+	void runtime.shutdown().finally(() => {
+		lock.release();
+	});
+}
+
+process.once('SIGINT', handleShutdown);
+process.once('SIGTERM', handleShutdown);
+process.once('exit', () => lock.release());
 
 log('Application started');
-if (!(config.rpc.detached || process.argv.includes('detached'))) {
+runtime.start();
+
+if (!detached) {
 	if (process.platform === "win32") {
 		if (!fs.existsSync(platformDefaults.win32)) {
 			// Use alternative Windows path
@@ -53,14 +86,17 @@ if (!(config.rpc.detached || process.argv.includes('detached'))) {
 	const command = config.vlcPath || platformDefaults[process.platform] || 'vlc';
 	const child = spawn(command, ['--extraintf', 'http', '--http-host', config.vlc.address, '--http-password', config.vlc.password, '--http-port', config.vlc.port]);
 	child.on('exit', () => {
-		console.log("VLC closed; Exiting.");
-		process.exit(0);
+		log('VLC closed; exiting');
+		void runtime.shutdown().finally(() => {
+			lock.release();
+			process.exit(0);
+		});
 	});
 	child.on('error', () => {
-		console.log("------------------------------------");
-		console.log("ERROR: A problem occurred while launching VLC. Most likely, you installed VLC to a weird spot and will need to set the vlcPath value in config/config.js to the path to your vlc executable (eg. vlcPath: \"C:/Program Files/videolan/vlc/vlc.exe\")");
-		console.log("------------------------------------");
-		console.log("Waiting 20 seconds before exiting to give you time to read the error message :)");
-		setTimeout(process.exit, 20000, 1)
+		log('Failed to launch VLC; verify vlcPath in config/config.js');
+		void runtime.shutdown().finally(() => {
+			lock.release();
+			setTimeout(() => process.exit(1), 20000);
+		});
 	});
 }

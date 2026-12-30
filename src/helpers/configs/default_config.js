@@ -28,7 +28,8 @@ module.exports = {
     offlineArtwork: true,
     
     // Set the hover text for the images, accepts "title", "artist", "album", "volume" and "fetched".
-    largeImageText: "fetched",
+    // Empty by default so offline mode does not display "Artwork fetched from Nowhere".
+    largeImageText: "",
     smallImageText: "volume",
 
     // The Discord application ID for the rich presence
@@ -63,12 +64,12 @@ module.exports = {
     // Show the remaining playback time
     displayTimeRemaining: true,
 
-    // Keep rich presence when playback is stopped 
-    showStopped: true,
+    // Keep rich presence when playback is stopped (disabled: PlaybackController clears on stop).
+    showStopped: false,
 
-    // If true, VLC will not be opened for you.
-    // Note: You must set a password, go to info/advanced.md for instructions.
-    detached: false,
+    // Detached mode is the default: open VLC normally after one-time HTTP configuration.
+    // Set to false only if you want vlc-rpc to spawn VLC itself.
+    detached: true,
 
     // Changes the big icon of the rich presence
     // Some of the available icons are: vlc, vlcflat, vlcblue, vlcneon, vlcxmas
@@ -78,14 +79,15 @@ module.exports = {
 
   vlc: {
 
-    // If no password is given, a random password is used
-    password: 'passwordgoeshere',
+    // Auto-generated securely on first run when config/config.js is created.
+    // Must match http-password in VLC's vlcrc (loopback only).
+    password: '',
 
     // This must correspond with the port VLC's web interface uses
     port: 8080,
 
-    // Hostname of the VLC web interface. Nobody should need to change this
-    address: 'localhost'
+    // Loopback address of VLC's web interface (127.0.0.1, localhost, or ::1).
+    address: '127.0.0.1'
 
   },
 };
